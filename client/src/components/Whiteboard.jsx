@@ -121,7 +121,7 @@ export default function Whiteboard({ doc, awareness, onApi }) {
   const handlePointerUpdate = useCallback(({ pointer }) => pushPointer(pointer), [pushPointer])
 
   return (
-    <div style={{ height: '100%', width: '100%' }}>
+    <div style={{ height: '100%', width: '100%', minHeight: 0 }}>
       <Excalidraw
         excalidrawAPI={onApiReady}
         onChange={handleChange}

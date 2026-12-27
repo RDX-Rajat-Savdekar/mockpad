@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useEffectEvent, useRef, useCallback, lazy, Suspense } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
 import Editor from '../components/Editor'
@@ -15,8 +15,15 @@ import FeaturesModal from '../components/FeaturesModal'
 import QuestionPane from '../components/question/QuestionPane'
 import GuidePane from '../components/question/GuidePane'
 import Loading from '../components/Loading'
+import Probes from '../components/rounds/Probes'
+import RoundBar from '../components/rounds/RoundBar'
+import StoryBank from '../components/rounds/StoryBank'
+import { useRound } from '../hooks/useRound'
+import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
+import { buildSession, saveSession } from '../utils/sessions'
 
 const Whiteboard = lazy(() => import('../components/Whiteboard'))
+const BoardShapes = lazy(() => import('../components/rounds/BoardShapes'))
 const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
 function useVerticalResize(initial) {
@@ -67,7 +74,7 @@ export default function Room() {
   const [interviewType, setInterviewType] = useState(searchParams.get('type') ?? 'leetcode')
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
-  const [activePanel, setActivePanel] = useState('code')
+  const [activePanel, setActivePanel] = useState(null) // null until someone picks a tab
   const [showResources, setShowResources] = useState(false)
   const [peers, setPeers] = useState([])
   const [toast, setToast] = useState(null) // { msg, key }
@@ -89,13 +96,38 @@ export default function Room() {
   const sharedMap = doc ? doc.getMap('shared') : null
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
+  // ── Rounds ──
+  const { round, question, chosen, firstTab } = useRound({
+    sharedMap, synced, interviewType, wanted: searchParams.get('round'),
+  })
+  const storyTab = round.tools.includes('stories') && myRole !== 'viewer'
+  const pickedPanel = activePanel ?? firstTab
+  const panel = pickedPanel === 'stories' && !storyTab ? 'code' : pickedPanel
+
+  function saveCopy() {
+    const session = buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question })
+    return session ? saveSession(session) : 'empty'
+  }
+
+  // The room is gone from the server, but this page still holds its contents. Keep them.
+  const leftRef = useRef(false)
+  const leaveEndedRoom = useEffectEvent((notice, options) => {
+    if (leftRef.current) return
+    leftRef.current = true
+    const session = doc && buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question })
+    const problem = session && saveSession(session)
+    if (session && !problem) clearDrafts(roomId)
+    navigate('/', { ...options, state: { notice, savedCopy: Boolean(session) && !problem, unsaved: problem ? session : undefined } })
+  })
+  useEffect(() => { clearDrafts() }, [])
+
   useEffect(() => {
     function handleTerminated() {
-      navigate('/', { replace: true, state: { notice: 'That room was closed.' } })
+      leaveEndedRoom('That room was closed.', { replace: true })
     }
     window.addEventListener('mockpad-room-terminated', handleTerminated)
     return () => window.removeEventListener('mockpad-room-terminated', handleTerminated)
-  }, [navigate])
+  }, [])
 
   // Presence
   useEffect(() => {
@@ -280,11 +312,11 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!sharedMap) return undefined
     function onMapChange(event) {
       if (!event.changes.keys.has('roomEnded')) return
-      if (sharedMap.get('roomEnded')) navigate('/', { state: { notice: 'The interview has ended and its room was deleted.' } })
+      if (sharedMap.get('roomEnded')) leaveEndedRoom('The interview has ended and its room was deleted.')
     }
     sharedMap.observe(onMapChange)
     return () => sharedMap.unobserve(onMapChange)
-  }, [sharedMap, navigate])
+  }, [sharedMap])
 
   // Show tips modal once per room per browser session
   useEffect(() => {
@@ -372,7 +404,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   function handleCopyLink() {
     const lang = searchParams.get('lang')
     const type = searchParams.get('type')
-    const qs = [lang && `lang=${lang}`, type && `type=${type}`].filter(Boolean).join('&')
+    const qs = [lang && `lang=${lang}`, type && `type=${type}`, chosen && `round=${round.id}`].filter(Boolean).join('&')
     const url = `${window.location.origin}/room/${roomId}${qs ? `?${qs}` : ''}`
     navigator.clipboard.writeText(url)
     setLinkCopied(true)
@@ -414,6 +446,9 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       </div>
     )
   }
+
+  const draft = getDraft(roomId, round.id)
+  const unshared = myRole === 'interviewer' && hasContent(draft) && !sharedScorecards(sharedMap).some((card) => card.userId === MY_ID)
 
   const shownOutput = runnerLeft && connStatus === 'connected'
     ? 'This run was interrupted because the person running it left or reloaded. Run it again.'
@@ -522,17 +557,29 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           <div style={styles.fill}>
             {/* Panel tab bar */}
             <div style={styles.panelTabs}>
-              <button onClick={() => setActivePanel('code')} style={styles.panelTab(activePanel === 'code')}>Code</button>
-              <button onClick={handleOpenWhiteboard} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
+              {/* Rounds: the behavioral tab */}
+              {storyTab && (
+                <button onClick={() => setActivePanel('stories')} style={styles.panelTab(panel === 'stories')}>
+                  {myRole === 'interviewer' ? 'Probes' : 'My stories'}
+                </button>
+              )}
+              <button onClick={() => setActivePanel('code')} style={styles.panelTab(panel === 'code')}>Code</button>
+              <button onClick={handleOpenWhiteboard} style={styles.panelTab(panel === 'whiteboard')}>Whiteboard</button>
             </div>
+            {storyTab && (
+              <div className="rd-center" style={{ display: panel === 'stories' ? 'block' : 'none' }}>
+                {myRole === 'interviewer' ? <Probes key={question?.id} question={question} /> : <StoryBank inRoom />}
+              </div>
+            )}
             {/* Editor — keep mounted so Monaco doesn't lose state */}
-            <div style={{ ...styles.tabContent, display: activePanel === 'code' ? 'flex' : 'none' }}>
+            <div style={{ ...styles.tabContent, display: panel === 'code' ? 'flex' : 'none' }}>
               <Editor language={language} onMount={handleMount} readOnly={myRole === 'viewer'} />
             </div>
             {/* Whiteboard: loaded when first opened, then kept mounted */}
-            <div style={{ ...styles.tabContent, display: activePanel === 'whiteboard' ? 'flex' : 'none' }}>
-              {whiteboardOpened && (
+            <div style={{ ...styles.tabContent, display: panel === 'whiteboard' ? 'flex' : 'none' }}>
+              {(whiteboardOpened || panel === 'whiteboard') && (
                 <Suspense fallback={<Loading text="Loading whiteboard…" />}>
+                  {round.tools.includes('shapes') && wbApi && myRole !== 'viewer' && <BoardShapes api={wbApi} />}
                   <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
                 </Suspense>
               )}
@@ -546,6 +593,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           <div style={styles.rightPanel} ref={containerRef}>
 
             <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
+              <RoundBar round={round} chosen={chosen} onSave={saveCopy} />
               <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={shownOutput}>
                 <pre style={styles.outputText}>{shownOutput || 'Hit Run to see output here'}</pre>
               </QuestionPane>
@@ -554,7 +602,15 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             <div style={styles.dragHandle} onMouseDown={(e) => onDividerMouseDown(0, e)} />
 
             <div style={{ ...styles.section, height: `${pcts[1]}%` }}>
-              <GuidePane sharedMap={sharedMap} myRole={myRole} interviewType={interviewType}>
+              <GuidePane
+                sharedMap={sharedMap}
+                myRole={myRole}
+                interviewType={interviewType}
+                round={round}
+                roomId={roomId}
+                userId={MY_ID}
+                userName={MY_NAME}
+              >
                 <NotesPanel sharedMap={sharedMap} myRole={myRole} />
               </GuidePane>
             </div>
@@ -581,7 +637,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       {confirming === 'end' && (
         <ConfirmDialog
           title="End this interview?"
-          message="Everyone leaves, and the code, whiteboard and shared notes are deleted. Open Summary first if you want a copy."
+          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps the code, requirements and shared scorecards in its history. The whiteboard and notes are not kept, so open Summary first if you want them.`}
           confirmLabel="End interview"
           onConfirm={handleEndRoom}
           onCancel={() => setConfirming(null)}
@@ -811,7 +867,7 @@ const styles = {
     background: active ? '#1e1e1e' : 'none',
     border: 'none',
     borderBottom: active ? '2px solid #569cd6' : '2px solid transparent',
-    color: active ? '#d4d4d4' : '#666',
+    color: active ? '#d4d4d4' : '#999',
     fontSize: '12px',
     cursor: 'pointer',
     fontFamily: 'var(--font)',

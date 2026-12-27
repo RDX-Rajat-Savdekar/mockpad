@@ -1,14 +1,18 @@
 import { useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import PageBar from '../components/PageBar'
 import QBankLinks from '../components/QBankLinks'
 import RoomPreview from '../components/RoomPreview'
+import VideoList from '../components/VideoList'
+import { ROUND_LIST, roundPath } from '../data/rounds/list'
+import { VIDEOS } from '../data/videos'
 import { generateRoomId, setUsername, getUsername } from '../utils/roomId'
 import { parseRoomInput } from '../utils/roomLink'
 import '../styles/home.css'
 
 export default function Home() {
   const navigate = useNavigate()
-  const notice = useLocation().state?.notice
+  const { notice, savedCopy, unsaved } = useLocation().state ?? {}
   const [name, setName] = useState(getUsername)
   const [room, setRoom] = useState('')
   const [error, setError] = useState(null) // { field: 'name' | 'room', message }
@@ -49,6 +53,12 @@ export default function Home() {
     enterRoom(path)
   }
 
+  // Loaded only when a copy could not be kept, which is rare.
+  async function downloadCopy() {
+    const [{ sessionMarkdown }, { downloadText }] = await Promise.all([import('../utils/sessions'), import('../utils/download')])
+    downloadText(sessionMarkdown(unsaved), 'mockpad-session.md', 'text/markdown')
+  }
+
   function fieldProps(field) {
     const invalid = error?.field === field
     return {
@@ -66,10 +76,19 @@ export default function Home() {
 
   return (
     <div className="home">
-      <header className="home-bar"><h1>MockPad</h1></header>
+      <PageBar home />
 
       <main className="home-main">
-        {notice && <p role="status" className="home-notice">{notice}</p>}
+        {notice && (
+          <div role="status" className="home-notice">
+            <p>
+              {notice}{' '}
+              {savedCopy && <>A copy is saved in this browser. <Link to="/history">Open history</Link></>}
+              {unsaved && 'This browser could not save a copy. Download it now, because leaving this page loses it.'}
+            </p>
+            {unsaved && <button onClick={downloadCopy}>Download copy</button>}
+          </div>
+        )}
         <section>
           <h2>Interview room</h2>
           <form onSubmit={handleCreate} noValidate className="home-row">
@@ -97,6 +116,27 @@ export default function Home() {
             <button type="submit" className="home-join">Join room</button>
             {errorFor('room')}
           </form>
+          <details className="home-rounds">
+            <summary>Or start a specific round</summary>
+            <p>Opens a room with the guide, tools and timer set for it.</p>
+            <ul>
+              {ROUND_LIST.map((round) => (
+                <li key={round.id}>
+                  <button onClick={() => enterRoom(roundPath(generateRoomId(), round))}>
+                    <strong>{round.label}</strong>
+                    <span>{round.about}</span>
+                    <span>{round.minutes} min</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
+
+        <section>
+          <h2>Interview Labs videos</h2>
+          <VideoList videos={VIDEOS.slice(0, 3)} />
+          <p className="home-more"><Link to="/videos">All {VIDEOS.length} videos</Link></p>
         </section>
 
         <section>

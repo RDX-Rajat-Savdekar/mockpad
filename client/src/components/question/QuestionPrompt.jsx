@@ -30,6 +30,7 @@ export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, o
       <div style={styles.meta}>
         {QUESTION_TYPES[question.type]?.label}
         {question.difficulty !== 'unknown' && ` · ${question.difficulty}`}
+        {question.source && ` · Written by ${question.source}`}
       </div>
       <div style={styles.text}><PlainText text={question.prompt} /></div>
 
