@@ -14,6 +14,7 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback) return this.props.fallback
     return (
       <div style={styles.page}>
         <h1 style={styles.title}>Something broke on this page</h1>

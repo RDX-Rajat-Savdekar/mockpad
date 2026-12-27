@@ -58,16 +58,19 @@ export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, o
 
 function RevealedFollowUps({ sharedMap, questionId }) {
   const revealed = useRevealedFollowUps(sharedMap)
-  const { data: followUps, failed, retry } = useQuestionFile(revealed.length ? `followups/${questionId}` : null)
-
-  if (!revealed.length) return null
-  if (!followUps) return <LoadState failed={failed} retry={retry} what="the follow-up" />
   return revealed.map((index, i) => (
     <div key={index}>
       <div style={styles.heading}>Follow-up {i + 1}</div>
-      <div style={styles.followUp}><PlainText text={followUps[index] ?? ''} /></div>
+      <FollowUp path={`followups/${questionId}/${index}`} />
     </div>
   ))
+}
+
+// One file each, so the candidate's browser never receives one that is not shown yet.
+function FollowUp({ path }) {
+  const { data, failed, retry } = useQuestionFile(path)
+  if (data === null) return <LoadState failed={failed} retry={retry} what="the follow-up" />
+  return <div style={styles.followUp}><PlainText text={data} /></div>
 }
 
 const text = { fontSize: '12px', lineHeight: 1.6, color: '#d4d4d4', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }

@@ -24,6 +24,20 @@ function fromStored(stored) {
   return el
 }
 
+const LINES = new Set(['line', 'arrow', 'freedraw'])
+const SHAPES = new Set(['rectangle', 'diamond', 'ellipse', 'text', 'image', 'frame', 'magicframe', 'embeddable', 'iframe', ...LINES])
+const isPoint = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])
+
+// Anyone in the room can write an entry, and one that Excalidraw cannot draw would
+// break the board for everybody.
+export function isDrawable(el, id) {
+  return Boolean(el) && el.id === id && SHAPES.has(el.type)
+    && [el.x, el.y, el.width, el.height, el.angle, el.version, el.versionNonce].every(Number.isFinite)
+    && Array.isArray(el.groupIds) && (el.boundElements == null || Array.isArray(el.boundElements))
+    && (!LINES.has(el.type) || (Array.isArray(el.points) && el.points.every(isPoint)))
+    && (el.type !== 'text' || typeof el.text === 'string')
+}
+
 function byStackingOrder(a, b) {
   if (a.index === b.index) return a.id < b.id ? -1 : 1
   return a.index < b.index ? -1 : 1
@@ -49,6 +63,7 @@ export function mergeElements(elementMap, elements, appState) {
   const merged = new Map(elements.map(el => [el.id, el]))
   let changed = false
   elementMap.forEach((stored, id) => {
+    if (!isDrawable(stored, id)) return
     const local = merged.get(id)
     if (local && editing.has(id)) return
     if (!isNewer(stored, local)) return

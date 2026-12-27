@@ -1,6 +1,7 @@
 import { useState, useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group, Separator } from 'react-resizable-panels'
+import { INTERVIEW_TYPES, LANGUAGES } from '../data/roomOptions'
 import { useCodeRunner } from '../hooks/useCodeRunner'
 import { useRoomLayout } from '../hooks/useRoomLayout'
 import { useYjs } from '../hooks/useYjs'
@@ -8,6 +9,7 @@ import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
 import { pauseTimer, resetTimer, startTimer } from '../utils/timer'
+import { asColor, asRole, asRoles, asText, withClaim } from '../utils/sharedValues'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
 import TipsModal from '../components/TipsModal'
@@ -30,6 +32,8 @@ const SummaryModal = lazy(() => import('../components/SummaryModal'))
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
 const shortcut = (id) => shortcutLabel(id, IS_MAC)
 const CLIP = { overflow: 'hidden' }
+const LANGUAGE_IDS = Object.keys(LANGUAGES)
+const TYPE_IDS = Object.keys(INTERVIEW_TYPES)
 const SUMMARY_LOADING = { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgb(0 0 0 / 0.75)', color: '#fff' }
 
 // Which part of the room a phone shows. room.css hides the others.
@@ -73,6 +77,7 @@ export default function Room() {
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
+  const interviewerKey = `mockpad-interviewer-${roomId}`
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
   const isInterviewer = myRole === 'interviewer'
@@ -96,7 +101,7 @@ export default function Room() {
   useEffect(() => {
     if (!awareness || !sharedMap) return undefined
     function update() {
-      const roles = sharedMap.get('roles') ?? {}
+      const roles = asRoles(sharedMap.get('roles'))
       const seen = new Set()
       const list = []
       awareness.getStates().forEach((state) => {
@@ -106,9 +111,9 @@ export default function Room() {
         if (uid && seen.has(uid)) return
         if (uid) seen.add(uid)
         list.push({
-          name: user.name ?? 'Anonymous',
-          color: user.color ?? '#888',
-          role: roles[uid] ?? 'viewer',
+          name: asText(user.name, 'Anonymous'),
+          color: asColor(user.color),
+          role: asRole(roles[uid]),
           isMe: uid === MY_ID,
         })
       })
@@ -140,16 +145,21 @@ export default function Room() {
       const lang = sharedMap.get('language')
       const out = sharedMap.get('output')
       const type = sharedMap.get('interviewType')
-      const roles = sharedMap.get('roles') ?? {}
-      if (lang) setLanguage(lang)
-      if (out !== undefined) setOutput(out)
-      if (type) setInterviewType(type)
-      if (roles[MY_ID]) setMyRole(roles[MY_ID])
+      const roles = asRoles(sharedMap.get('roles'))
+      if (LANGUAGE_IDS.includes(lang)) setLanguage(lang)
+      if (out !== undefined) setOutput(asText(out))
+      if (TYPE_IDS.includes(type)) setInterviewType(type)
+      if (roles[MY_ID]) {
+        const role = asRole(roles[MY_ID])
+        setMyRole(role)
+        if (role === 'interviewer') localStorage.setItem(interviewerKey, MY_ID)
+        else if (localStorage.getItem(interviewerKey) === MY_ID) localStorage.removeItem(interviewerKey)
+      }
     }
     sharedMap.observe(onMapChange)
     onMapChange()
     return () => sharedMap.unobserve(onMapChange)
-  }, [sharedMap])
+  }, [sharedMap, interviewerKey])
 
   // Reloading or leaving mid-run means its result will never arrive. This is worked out
   // here, not written to the room, so a runner who only lost connection can still finish.
@@ -172,20 +182,17 @@ export default function Room() {
   // people join at once one write is lost; observing lets that person claim again.
   useEffect(() => {
     if (!synced || !sharedMap || !awareness) return undefined
-    function claimRole() {
-      const saved = sharedMap.get('roles') ?? {}
+    function claim() {
+      const saved = asRoles(sharedMap.get('roles'))
       if (saved[MY_ID]) return
-      const others = [...awareness.getStates().values()].some(({ user }) => user && user.userId !== MY_ID)
-      // Roles left by people who are gone would make everyone who returns a viewer.
-      const roles = others ? saved : {}
-      const taken = Object.values(roles)
-      const role = ['interviewer', 'interviewee'].find((r) => !taken.includes(r)) ?? 'viewer'
-      sharedMap.set('roles', { ...roles, [MY_ID]: role })
+      const present = new Set([...awareness.getStates().values()].map(({ user }) => user?.userId))
+      const myOldId = localStorage.getItem(interviewerKey)
+      sharedMap.set('roles', withClaim(saved, MY_ID, present, myOldId))
     }
-    sharedMap.observe(claimRole)
-    claimRole()
-    return () => sharedMap.unobserve(claimRole)
-  }, [synced, sharedMap, awareness])
+    sharedMap.observe(claim)
+    claim()
+    return () => sharedMap.unobserve(claim)
+  }, [synced, sharedMap, awareness, interviewerKey])
 
   // Shared defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
@@ -241,7 +248,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       if (!event.changes.keys.has('pasteEvent')) return
       const ev = sharedMap.get('pasteEvent')
       if (!ev) return
-      showToast(`${ev.name} pasted ${ev.lines} line${ev.lines === 1 ? '' : 's'}`)
+      showToast(`${asText(ev.name, 'Someone')} pasted ${Number(ev.lines)} line${ev.lines === 1 ? '' : 's'}`)
     }
     sharedMap.observe(onMapChange)
     return () => sharedMap.unobserve(onMapChange)
@@ -319,8 +326,15 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   }
 
   async function handleEndRoom() {
-    sharedMap?.set('roomEnded', true)
     const httpBase = wsServer.replace('wss://', 'https://').replace('ws://', 'http://')
+    try {
+      await fetch(`${httpBase}/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    } catch {
+      setConfirming(null)
+      showToast('You are offline, so the interview is still open. Reconnect, then end it.')
+      return
+    }
+    sharedMap?.set('roomEnded', true)
     await fetch(`${httpBase}/end-room`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -340,12 +354,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   }
 
   function handleMyRoleChange(newRole) {
-    const roles = sharedMap?.get('roles') ?? {}
+    const roles = asRoles(sharedMap?.get('roles'))
     sharedMap?.set('roles', { ...roles, [MY_ID]: newRole })
   }
 
   function handleRoleSwap() {
-    const roles = sharedMap?.get('roles') ?? {}
+    const roles = asRoles(sharedMap?.get('roles'))
     const swapped = Object.fromEntries(
       Object.entries(roles).map(([id, role]) => [
         id,

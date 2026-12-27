@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { GUIDES, QUESTION_TYPES, ROOM_TYPE_GUIDES } from '../../data/interviewGuides'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useRevealedFollowUps, useSharedValue } from '../../hooks/useSharedValue'
+import { asNumber, timerElapsed } from '../../utils/timer'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
@@ -22,30 +23,24 @@ export default function InterviewerGuide({ sharedMap, interviewType }) {
   )
 }
 
-function elapsedMs(sharedMap) {
-  const startedAt = sharedMap.get('timerStartedAt')
-  const running = sharedMap.get('timerRunning') && startedAt
-  return (sharedMap.get('timerElapsed') ?? 0) + (running ? Math.max(0, Date.now() - startedAt) : 0)
-}
-
 function formatClock(ms) {
   const seconds = Math.floor(ms / 1000)
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 function PhaseGuide({ guide, sharedMap }) {
-  const [elapsed, setElapsed] = useState(() => elapsedMs(sharedMap))
+  const [elapsed, setElapsed] = useState(() => timerElapsed(sharedMap))
   const [picked, setPicked] = useState(null) // phase the interviewer moved to by hand
 
   useEffect(() => {
-    const id = setInterval(() => setElapsed(elapsedMs(sharedMap)), 500)
+    const id = setInterval(() => setElapsed(timerElapsed(sharedMap)), 500)
     return () => clearInterval(id)
   }, [sharedMap])
 
   const { phases } = guide
   const last = phases.length - 1
   // Stretch the phases to fit a round of a different length.
-  const duration = useSharedValue(sharedMap, 'timerDuration')
+  const duration = asNumber(useSharedValue(sharedMap, 'timerDuration'), null)
   const minute = duration ? duration / phases[last].end : 60_000
   const timed = phases.findIndex((phase) => elapsed < phase.end * minute)
   const current = timed === -1 ? last : timed
