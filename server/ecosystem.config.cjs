@@ -1,3 +1,17 @@
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+
+// Keys live outside the repository, because every deploy starts the server afresh from
+// this file. One NAME=value per line; lines without that shape are ignored.
+const SECRETS = path.join(os.homedir(), 'mockpad.env')
+
+function readSecrets() {
+  if (!fs.existsSync(SECRETS)) return {}
+  const lines = fs.readFileSync(SECRETS, 'utf8').split('\n').map((line) => line.trim().match(/^([A-Z][A-Z0-9_]*)=(.+)$/))
+  return Object.fromEntries(lines.filter(Boolean).map(([, name, value]) => [name, value]))
+}
+
 module.exports = {
   apps: [
     {
@@ -14,6 +28,7 @@ module.exports = {
       min_uptime: '5s',
       kill_timeout: 5000,
       env: {
+        ...readSecrets(),
         NODE_ENV: 'production',
         PORT: 1234,
       },

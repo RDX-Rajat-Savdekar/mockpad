@@ -23,6 +23,7 @@ jobs:
           passphrase: ${{ secrets.SSH_PASSPHRASE }}
           command_timeout: 5m
           script: |
+            set -e
             cd /root/mockpad
             git pull origin main
             cd server
@@ -31,3 +32,4 @@ jobs:
             pm2 delete mockpad || true
             pm2 start ecosystem.config.cjs
             pm2 save
+            node check-health.js
