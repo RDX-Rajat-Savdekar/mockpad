@@ -1,198 +1,112 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import QBankLinks from '../components/QBankLinks'
+import RoomPreview from '../components/RoomPreview'
 import { generateRoomId, setUsername, getUsername } from '../utils/roomId'
+import { parseRoomInput } from '../utils/roomLink'
+import '../styles/home.css'
 
 export default function Home() {
   const navigate = useNavigate()
-  const [joinId, setJoinId] = useState('')
-  const [name, setName] = useState(getUsername())
+  const [name, setName] = useState(getUsername)
+  const [room, setRoom] = useState('')
+  const [error, setError] = useState(null) // { field: 'name' | 'room', message }
+  const nameRef = useRef(null)
+  const roomRef = useRef(null)
 
-  function handleCreate() {
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      alert('Please enter your name to continue.')
+  function fail(field, message) {
+    setError({ field, message })
+    const input = field === 'name' ? nameRef : roomRef
+    input.current.focus()
+  }
+
+  function enterRoom(path) {
+    if (!name.trim()) {
+      fail('name', 'Enter your name so others in the room know who you are.')
       return
     }
-    setUsername(trimmedName)
-    const id = generateRoomId()
-    navigate(`/room/${id}?lang=python&type=leetcode`)
+    setUsername(name)
+    navigate(path)
+  }
+
+  function handleCreate(e) {
+    e.preventDefault()
+    enterRoom(`/room/${generateRoomId()}?lang=python&type=leetcode`)
   }
 
   function handleJoin(e) {
     e.preventDefault()
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      alert('Please enter your name to continue.')
+    if (!room.trim()) {
+      fail('room', 'Paste a room link or ID first.')
       return
     }
-    let id = joinId.trim()
-    if (!id) return
-    let extraParams = ''
-    try {
-      const url = new URL(id)
-      const match = url.pathname.match(/\/room\/([^/]+)/)
-      if (match) {
-        id = decodeURIComponent(match[1])
-      } else {
-        const parts = url.pathname.split('/').filter(Boolean)
-        id = parts[parts.length - 1] ?? ''
-      }
-      const lang = url.searchParams.get('lang')
-      const type = url.searchParams.get('type')
-      const qs = [lang && `lang=${lang}`, type && `type=${type}`].filter(Boolean).join('&')
-      if (qs) extraParams = `?${qs}`
-    } catch {
-      id = id.replace(/\/+$/, '')
+    const path = parseRoomInput(room)
+    if (!path) {
+      fail('room', 'That is not a room link or ID. Use Copy link in the room, then paste it here.')
+      return
     }
-    if (!id) return
-    setUsername(trimmedName)
-    navigate(`/room/${id}${extraParams}`)
+    enterRoom(path)
+  }
+
+  function fieldProps(field) {
+    const invalid = error?.field === field
+    return {
+      id: field,
+      autoComplete: 'off',
+      'aria-invalid': invalid,
+      'aria-describedby': invalid ? `${field}-error` : undefined,
+    }
+  }
+
+  function errorFor(field) {
+    if (error?.field !== field) return null
+    return <p id={`${field}-error`} role="alert" className="home-error">{error.message}</p>
   }
 
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <div style={styles.header}>
-          <h1 style={styles.title}>MockPad</h1>
-          <p style={styles.subtitle}>Collaborative code editor for mock interviews</p>
-        </div>
+    <div className="home">
+      <header className="home-bar"><h1>MockPad</h1></header>
 
-        {/* User Identity */}
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter your name..."
-          style={styles.input}
-          required
-        />
+      <main className="home-main">
+        <section>
+          <h2>Interview room</h2>
+          <form onSubmit={handleCreate} noValidate className="home-row">
+            <label htmlFor="name">Your name</label>
+            <input
+              {...fieldProps('name')}
+              ref={nameRef}
+              value={name}
+              onChange={(e) => { setName(e.target.value); setError(null) }}
+              maxLength={40}
+            />
+            <button type="submit" className="home-create">Create room</button>
+            {errorFor('name')}
+          </form>
+          <form onSubmit={handleJoin} noValidate className="home-row">
+            <label htmlFor="room">Room link or ID</label>
+            <input
+              {...fieldProps('room')}
+              ref={roomRef}
+              value={room}
+              onChange={(e) => { setRoom(e.target.value); setError(null) }}
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            <button type="submit" className="home-join">Join room</button>
+            {errorFor('room')}
+          </form>
+        </section>
 
-        <button onClick={handleCreate} style={styles.createBtn}>
-          Create New Room
-        </button>
+        <section>
+          <h2>QBank</h2>
+          <QBankLinks />
+        </section>
 
-        <div style={styles.divider}>
-          <span style={styles.dividerLine} />
-          <span style={styles.dividerText}>or join active</span>
-          <span style={styles.dividerLine} />
-        </div>
-
-        <form onSubmit={handleJoin} style={styles.form}>
-          <input
-            value={joinId}
-            onChange={(e) => setJoinId(e.target.value)}
-            placeholder="Paste Room Link or ID..."
-            style={styles.joinInput}
-            required
-          />
-          <button type="submit" style={styles.joinBtn}>
-            Join
-          </button>
-        </form>
-      </div>
+        <section>
+          <h2>Inside a room</h2>
+          <RoomPreview />
+        </section>
+      </main>
     </div>
   )
-}
-
-const styles = {
-  page: {
-    height: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: '#141416',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  card: {
-    background: '#1D1E22',
-    border: '1px solid #282A30',
-    borderRadius: '12px',
-    padding: '40px',
-    width: '100%',
-    maxWidth: '380px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-    boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-  },
-  header: {
-    textAlign: 'center',
-    marginBottom: '8px',
-  },
-  title: {
-    color: '#fff',
-    fontSize: '32px',
-    fontWeight: '800',
-    margin: 0,
-    letterSpacing: '-0.5px',
-  },
-  subtitle: {
-    color: '#8E9AA8',
-    fontSize: '14px',
-    margin: '6px 0 0 0',
-    lineHeight: '1.4',
-  },
-  input: {
-    background: '#141416',
-    border: '1px solid #282A30',
-    borderRadius: '6px',
-    padding: '12px',
-    color: '#FFF',
-    fontSize: '14px',
-    outline: 'none',
-    textAlign: 'center',
-    transition: 'border-color 0.2s',
-  },
-  createBtn: {
-    background: '#3B82F6',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    padding: '12px',
-    fontSize: '14px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    transition: 'background 0.2s',
-  },
-  divider: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    margin: '8px 0',
-  },
-  dividerLine: {
-    flex: 1,
-    height: '1px',
-    background: '#282A30',
-  },
-  dividerText: {
-    color: '#636E7B',
-    fontSize: '12px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px',
-  },
-  form: {
-    display: 'flex',
-    gap: '8px',
-  },
-  joinInput: {
-    flex: 1,
-    background: '#141416',
-    border: '1px solid #282A30',
-    borderRadius: '6px',
-    padding: '10px 12px',
-    color: '#FFF',
-    fontSize: '14px',
-    outline: 'none',
-  },
-  joinBtn: {
-    background: '#282A30',
-    border: '1px solid #363942',
-    color: '#E6E8EA',
-    borderRadius: '6px',
-    padding: '10px 16px',
-    fontSize: '14px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    transition: 'background 0.2s',
-  },
 }
