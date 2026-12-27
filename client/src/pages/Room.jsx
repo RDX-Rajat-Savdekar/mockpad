@@ -7,6 +7,7 @@ import Timer from '../components/Timer'
 import { NotesPanel } from '../components/Notes'
 import { useCodeRunner } from '../hooks/useCodeRunner'
 import { useYjs } from '../hooks/useYjs'
+import { useAiRoundStart } from '../hooks/useAiRoundStart'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
@@ -17,6 +18,7 @@ import GuidePane from '../components/question/GuidePane'
 import Loading from '../components/Loading'
 
 const Whiteboard = lazy(() => import('../components/Whiteboard'))
+const AiCodingRound = lazy(() => import('../components/aicoding/AiCodingRound'))
 const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
 function useVerticalResize(initial) {
@@ -67,7 +69,7 @@ export default function Room() {
   const [interviewType, setInterviewType] = useState(searchParams.get('type') ?? 'leetcode')
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
-  const [activePanel, setActivePanel] = useState('code')
+  const [activePanel, setActivePanel] = useState(() => (/^ai-(closed|open)$/.test(searchParams.get('round')) ? 'ai' : 'code'))
   const [showResources, setShowResources] = useState(false)
   const [peers, setPeers] = useState([])
   const [toast, setToast] = useState(null) // { msg, key }
@@ -87,6 +89,21 @@ export default function Room() {
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
+
+  // AI coding round: mount point 1 of 3. `?round=ai-closed` or `?round=ai-open` opens it,
+  // and it opens for everyone when the interviewer starts a project.
+  const aiKind = searchParams.get('round')?.match(/^ai-(closed|open)$/)?.[1]
+  const aiStart = useAiRoundStart(doc)
+  const [aiSide, setAiSide] = useState(null)
+  const [aiSeen, setAiSeen] = useState(null)
+  if (aiStart !== aiSeen) {
+    setAiSeen(aiStart)
+    if (aiStart) setActivePanel('ai')
+  }
+  const [aiOpened, setAiOpened] = useState(Boolean(aiKind))
+  const showAi = activePanel === 'ai'
+  if (showAi && !aiOpened) setAiOpened(true)
+
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
   useEffect(() => {
@@ -503,7 +520,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             End Interview
           </button>
         )}
-        <button onClick={stopRun} disabled={!isRunning} style={styles.stopButton(isRunning)}>■ Stop</button>
+        {!showAi && <><button onClick={stopRun} disabled={!isRunning} style={styles.stopButton(isRunning)}>■ Stop</button>
         <button
           ref={runBtnRef}
           onClick={handleRun}
@@ -512,7 +529,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           style={styles.runButton(isRunning)}
         >
           {isRunning ? 'Running…' : '▶ Run'}
-        </button>
+        </button></>}
       </div>
 
       {/* Resizable main area */}
@@ -524,6 +541,20 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             <div style={styles.panelTabs}>
               <button onClick={() => setActivePanel('code')} style={styles.panelTab(activePanel === 'code')}>Code</button>
               <button onClick={handleOpenWhiteboard} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
+              <button onClick={() => setActivePanel('ai')} style={styles.panelTab(showAi)}>AI project</button>
+            </div>
+            {/* AI coding round: mount point 2 of 3, the project in the center */}
+            <div style={{ ...styles.tabContent, display: showAi ? 'flex' : 'none' }}>
+              {aiOpened && (
+                <Suspense fallback={<Loading text="Loading the project…" />}>
+                  <AiCodingRound
+                    {...{ doc, awareness, roomId, myRole }}
+                    me={{ id: MY_ID, name: MY_NAME }}
+                    kind={aiKind}
+                    sideContainer={aiSide}
+                  />
+                </Suspense>
+              )}
             </div>
             {/* Editor — keep mounted so Monaco doesn't lose state */}
             <div style={{ ...styles.tabContent, display: activePanel === 'code' ? 'flex' : 'none' }}>
@@ -543,7 +574,14 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         <PanelResizeHandle style={styles.resizeHandleV} />
 
         <Panel defaultSize={40} minSize={20}>
-          <div style={styles.rightPanel} ref={containerRef}>
+          {/* AI coding round: mount point 3 of 3, its side panels with notes below */}
+          <div style={{ ...styles.rightPanel, display: showAi ? 'flex' : 'none' }}>
+            <div ref={setAiSide} style={{ flex: 7, minHeight: 0 }} />
+            <div style={{ flex: 3, minHeight: 0, borderTop: '1px solid #444' }}>
+              {showAi && <NotesPanel sharedMap={sharedMap} myRole={myRole} />}
+            </div>
+          </div>
+          <div style={{ ...styles.rightPanel, display: showAi ? 'none' : 'flex' }} ref={containerRef}>
 
             <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
               <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={shownOutput}>
@@ -555,7 +593,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
             <div style={{ ...styles.section, height: `${pcts[1]}%` }}>
               <GuidePane sharedMap={sharedMap} myRole={myRole} interviewType={interviewType}>
-                <NotesPanel sharedMap={sharedMap} myRole={myRole} />
+                {!showAi && <NotesPanel sharedMap={sharedMap} myRole={myRole} />}
               </GuidePane>
             </div>
 
