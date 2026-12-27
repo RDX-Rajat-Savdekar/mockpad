@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useMediaQuery } from './useMediaQuery'
-import { activePanel, bottomOpenForType, parseSizes, parseView, tabForType } from '../utils/roomLayout'
+import { BOTTOM_CLOSED, activePanel, bottomOpenForType, parseSizes, parseView, tabForType } from '../utils/roomLayout'
 
 const SIZES_KEY = 'mockpad-panel-sizes'
-export const PHONE = '(max-width: 700px)' // the same width as in room.css
+const PHONE = '(max-width: 700px)' // the same width as in room.css
+const DIVIDER = 3 // so is this
 
 // Storage can be switched off, and then the layout just lasts until the reload.
 function read(storage, key) {
@@ -14,9 +15,15 @@ function write(storage, key, value) {
 }
 
 function setPanelOpen(panel, open, size) {
-  if (!panel) return
-  if (!open) panel.collapse()
-  else if (panel.isCollapsed()) panel.resize(size)
+  if (!open) panel?.collapse()
+  else panel?.resize(size)
+}
+
+// Turns the library's percentage into pixels. The panel itself still has its old size
+// when the library reports a new layout, so it cannot be measured.
+function toPixels(groupId, share) {
+  const group = document.getElementById(groupId).getBoundingClientRect()
+  return (share / 100) * ((groupId === 'workbench' ? group.width : group.height) - DIVIDER)
 }
 
 // Sizes are kept for every room. What is open is kept per room and tab, so a new
@@ -41,13 +48,27 @@ export function useRoomLayout(roomId, interviewType, { side, editor, bottom }) {
 
   useEffect(() => write('sessionStorage', viewKey, view), [viewKey, view])
 
-  // On a phone the panels are laid out by CSS, one at a time.
+  // On a phone CSS shows one panel at a time, and the library's sizes mean nothing.
+  const settled = useRef(!isPhone)
   useEffect(() => {
-    if (!isPhone) setPanelOpen(sideRef.current, sideOpen, sizes.current.side)
-  }, [isPhone, sideOpen])
+    if (settled.current) setPanelOpen(sideRef.current, sideOpen, sizes.current.side)
+  }, [sideOpen])
   useEffect(() => {
-    if (!isPhone) setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
-  }, [isPhone, bottomOpen])
+    if (settled.current) setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
+  }, [bottomOpen])
+
+  const restore = useEffectEvent(() => {
+    settled.current = true
+    setPanelOpen(sideRef.current, sideOpen, sizes.current.side)
+    setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
+  })
+  useEffect(() => {
+    if (isPhone) settled.current = false
+    if (isPhone || settled.current) return undefined
+    // The library measures the wider window at the end of this frame.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => restore()) })
+    return () => cancelAnimationFrame(frame)
+  }, [isPhone])
 
   function update(changes) {
     setView((v) => ({ ...v, ...changes }))
@@ -59,20 +80,22 @@ export function useRoomLayout(roomId, interviewType, { side, editor, bottom }) {
   }
 
   // Dragging a divider can also close or open a panel.
-  function onSideLayout() {
-    if (isPhone || !sideRef.current) return
-    const open = !sideRef.current.isCollapsed()
-    if (open) saveSize('side', sideRef.current.getSize().inPixels)
+  function onSideLayout(layout) {
+    if (!settled.current) return
+    const width = toPixels('workbench', layout['side-panel'])
+    const open = width > 1
+    if (open) saveSize('side', width)
     if (open !== sideOpen) update({ sideOpen: open })
   }
-  function onBottomLayout() {
-    if (isPhone || !bottomRef.current) return
-    const open = !bottomRef.current.isCollapsed()
-    if (open) saveSize('bottom', bottomRef.current.getSize().inPixels)
+  function onBottomLayout(layout) {
+    if (!settled.current) return
+    const height = toPixels('center-group', layout['bottom-panel'])
+    const open = height > BOTTOM_CLOSED + 1
+    if (open) saveSize('bottom', height)
     if (open !== bottomOpen) update({ bottomOpen: open })
   }
   function onQuestionLayout(layout) {
-    if (!isPhone) saveSize('question', layout['question-panel'])
+    if (settled.current) saveSize('question', layout['question-panel'])
   }
 
   // Opens any panel by its id, wherever it lives.
