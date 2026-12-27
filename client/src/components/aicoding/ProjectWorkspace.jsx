@@ -81,7 +81,9 @@ export default function ProjectWorkspace({ doc, awareness, me, round, files, tes
         <ul>
           {Object.keys(files).map((name) => (
             <li key={name}>
-              <button className="ai-file" aria-current={name === path} title={name} onClick={() => open(name)}>{name}</button>
+              <button className="ai-file" aria-current={name === path} title={name} onClick={() => open(name)}>
+                {name.split('/').pop()} <span className="ai-muted">{name.split('/').slice(0, -1).join('/')}</span>
+              </button>
               {canEdit && !(name in starter) && Object.keys(starter).length > 0 && (
                 <button className="ai-icon-button" aria-label={`Delete ${name}`} title="Delete" onClick={() => setDeleting(name)}>×</button>
               )}

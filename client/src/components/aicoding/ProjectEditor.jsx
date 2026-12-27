@@ -29,7 +29,13 @@ export default function ProjectEditor({ path, yText, awareness, readOnly, onPast
 
   function handleMount(editor, monaco) {
     editor.onDidPaste(({ range }) => actions.current.onPaste(range.endLineNumber - range.startLineNumber + 1))
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => actions.current.onRun?.())
+    // Not addCommand: Monaco shares those between editors, and the room's editor has this one too.
+    editor.onKeyDown((e) => {
+      if (e.keyCode !== monaco.KeyCode.Enter || !(e.ctrlKey || e.metaKey)) return
+      e.preventDefault()
+      e.stopPropagation()
+      actions.current.onRun?.()
+    })
     setMounted({ editor, monaco })
   }
 
