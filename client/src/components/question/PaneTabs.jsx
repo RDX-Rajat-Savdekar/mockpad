@@ -21,6 +21,6 @@ const styles = {
     padding: '6px 10px', marginBottom: '-1px', cursor: 'pointer',
     background: active ? '#1e1e1e' : 'none', color: active ? '#d4d4d4' : '#aaa',
     border: 'none', borderBottom: `2px solid ${active ? '#569cd6' : 'transparent'}`,
-    fontSize: '12px', fontFamily: 'monospace',
+    fontSize: '12px', fontFamily: 'var(--font)',
   }),
 }

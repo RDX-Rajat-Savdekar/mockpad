@@ -45,6 +45,13 @@ body:has(.home) {
   color: var(--text-strong);
 }
 
+.home-notice {
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 /* ── Start or join ── */
 .home-row {
   display: grid;

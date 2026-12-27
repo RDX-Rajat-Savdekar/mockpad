@@ -1,20 +1,23 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
 import Editor from '../components/Editor'
-import Whiteboard from '../components/Whiteboard'
 import ResourceDrawer from '../components/ResourceDrawer'
 import Timer from '../components/Timer'
 import { NotesPanel } from '../components/Notes'
 import { useCodeRunner } from '../hooks/useCodeRunner'
 import { useYjs } from '../hooks/useYjs'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
+import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
 import TipsModal from '../components/TipsModal'
-import SummaryModal from '../components/SummaryModal'
 import FeaturesModal from '../components/FeaturesModal'
 import QuestionPane from '../components/question/QuestionPane'
 import GuidePane from '../components/question/GuidePane'
+import Loading from '../components/Loading'
+
+const Whiteboard = lazy(() => import('../components/Whiteboard'))
+const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
 function useVerticalResize(initial) {
   const [pcts, setPcts] = useState(initial)
@@ -59,6 +62,8 @@ export default function Room() {
 
   const [language, setLanguage] = useState(searchParams.get('lang') ?? 'python')
   const [output, setOutput] = useState('')
+  const [confirming, setConfirming] = useState(null) // 'end' | 'reset'
+  const [runnerLeft, setRunnerLeft] = useState(false)
   const [interviewType, setInterviewType] = useState(searchParams.get('type') ?? 'leetcode')
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
@@ -74,19 +79,19 @@ export default function Room() {
   const [linkCopied, setLinkCopied] = useState(false)
   const prevPeersLen = useRef(0)
   const [wbApi, setWbApi] = useState(null)
+  const [whiteboardOpened, setWhiteboardOpened] = useState(false)
   const runBtnRef = useRef(null)
 
   const { pcts, containerRef, onDividerMouseDown } = useVerticalResize([45, 55])
-  const { runCode, isRunning } = useCodeRunner()
   const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
+  const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
   useEffect(() => {
     function handleTerminated() {
-      alert('This room has been terminated by the administrator.')
-      navigate('/', { replace: true })
+      navigate('/', { replace: true, state: { notice: 'That room was closed.' } })
     }
     window.addEventListener('mockpad-room-terminated', handleTerminated)
     return () => window.removeEventListener('mockpad-room-terminated', handleTerminated)
@@ -150,6 +155,23 @@ export default function Room() {
     onMapChange()
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
+
+  // Reloading or leaving mid-run means its result will never arrive. This is worked out
+  // here, not written to the room, so a runner who only lost connection can still finish.
+  useEffect(() => {
+    if (!awareness || !sharedMap) return undefined
+    function check() {
+      const runner = sharedMap.get('runner')
+      setRunnerLeft(runner !== undefined && !awareness.getStates().has(runner))
+    }
+    awareness.on('change', check)
+    sharedMap.observe(check)
+    check()
+    return () => {
+      awareness.off('change', check)
+      sharedMap.unobserve(check)
+    }
+  }, [awareness, sharedMap])
 
   // Claims a role after sync. Everyone writes the same `roles` object, so when two
   // people join at once one write is lost; observing lets that person claim again.
@@ -258,7 +280,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!sharedMap) return undefined
     function onMapChange(event) {
       if (!event.changes.keys.has('roomEnded')) return
-      if (sharedMap.get('roomEnded')) navigate('/')
+      if (sharedMap.get('roomEnded')) navigate('/', { state: { notice: 'The interview has ended and its room was deleted.' } })
     }
     sharedMap.observe(onMapChange)
     return () => sharedMap.unobserve(onMapChange)
@@ -286,7 +308,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   }
 
   async function handleEndRoom() {
-    if (!window.confirm('End this interview? This will delete all data and disconnect everyone.')) return
     sharedMap?.set('roomEnded', true)
     const httpBase = wsServer.replace('wss://', 'https://').replace('ws://', 'http://')
     await fetch(`${httpBase}/end-room`, {
@@ -322,14 +343,28 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     sharedMap?.set('roles', swapped)
   }
 
+  function handleOpenWhiteboard() {
+    setWhiteboardOpened(true)
+    setActivePanel('whiteboard')
+  }
+
+  // The summary exports the drawing from the mounted whiteboard.
+  function handleOpenSummary() {
+    setWhiteboardOpened(true)
+    setShowSummary(true)
+  }
+
   async function handleRun() {
     const code = editor?.getValue() ?? ''
+    sharedMap?.set('runner', doc.clientID)
     sharedMap?.set('output', 'Running...')
-    const result = await runCode(code, language)
+    const result = await runCode(code, language, (status) => sharedMap?.set('output', status))
     sharedMap?.set('output', result)
+    sharedMap?.delete('runner')
   }
 
   function handleReset() {
+    setConfirming(null)
     if (!yText) return
     yText.doc.transact(() => yText.delete(0, yText.length))
   }
@@ -380,6 +415,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     )
   }
 
+  const shownOutput = runnerLeft && connStatus === 'connected'
+    ? 'This run was interrupted because the person running it left or reloaded. Run it again.'
+    : output
+
   return (
     <div style={styles.container}>
 
@@ -406,7 +445,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           {peers.map((p, i) => (
             <div key={p.name + i} className="peer-chip" style={styles.peerChip(p.isMe)}>
               <span style={{ ...styles.dot, background: p.color }} />
-              <span style={styles.peerName}>{p.isMe ? 'You' : p.name}</span>
+              <span style={styles.peerName} title={p.name}>{p.isMe ? 'You' : p.name}</span>
               <span style={styles.peerRole(p.role)}>{p.role}</span>
             </div>
           ))}
@@ -426,10 +465,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       </div>
 
       {/* ── Row 2: user actions ── */}
-      <div style={styles.toolbar2}>
+      <div style={styles.toolbar2} className="room-actions">
         <div style={styles.roleRow}>
           <span style={{ ...styles.dot, background: MY_COLOR }} />
-          <span style={styles.nameLabel}>{MY_NAME}</span>
+          <span style={styles.nameLabel} title={MY_NAME}>{MY_NAME}</span>
           <select
             value={myRole}
             onChange={(e) => handleMyRoleChange(e.target.value)}
@@ -450,20 +489,21 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         <button onClick={() => setShowResources(v => !v)} style={styles.iconBtn}>
           Resources
         </button>
-        <button onClick={() => setShowSummary(true)} style={styles.iconBtn}>
+        <button onClick={handleOpenSummary} style={styles.iconBtn}>
           Summary
         </button>
         <button onClick={handleCopyLink} style={styles.copyLinkBtn} title="Copy room link">
           {linkCopied ? 'Copied!' : 'Copy link'}
         </button>
-        <button onClick={handleReset} style={styles.iconBtn} title="Reset editor">
+        <button onClick={() => setConfirming('reset')} style={styles.iconBtn} title="Reset editor">
           Reset
         </button>
         {myRole === 'interviewer' && (
-          <button onClick={handleEndRoom} style={styles.endRoomBtn} title="End this interview and delete all data">
+          <button onClick={() => setConfirming('end')} style={styles.endRoomBtn} title="End this interview and delete all data">
             End Interview
           </button>
         )}
+        <button onClick={stopRun} disabled={!isRunning} style={styles.stopButton(isRunning)}>■ Stop</button>
         <button
           ref={runBtnRef}
           onClick={handleRun}
@@ -483,15 +523,19 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             {/* Panel tab bar */}
             <div style={styles.panelTabs}>
               <button onClick={() => setActivePanel('code')} style={styles.panelTab(activePanel === 'code')}>Code</button>
-              <button onClick={() => setActivePanel('whiteboard')} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
+              <button onClick={handleOpenWhiteboard} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
             </div>
             {/* Editor — keep mounted so Monaco doesn't lose state */}
             <div style={{ ...styles.tabContent, display: activePanel === 'code' ? 'flex' : 'none' }}>
               <Editor language={language} onMount={handleMount} readOnly={myRole === 'viewer'} />
             </div>
-            {/* Whiteboard */}
+            {/* Whiteboard: loaded when first opened, then kept mounted */}
             <div style={{ ...styles.tabContent, display: activePanel === 'whiteboard' ? 'flex' : 'none' }}>
-              <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
+              {whiteboardOpened && (
+                <Suspense fallback={<Loading text="Loading whiteboard…" />}>
+                  <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
+                </Suspense>
+              )}
             </div>
           </div>
         </Panel>
@@ -502,8 +546,8 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           <div style={styles.rightPanel} ref={containerRef}>
 
             <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
-              <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={output}>
-                <pre style={styles.outputText}>{output || 'Hit Run to see output here'}</pre>
+              <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={shownOutput}>
+                <pre style={styles.outputText}>{shownOutput || 'Hit Run to see output here'}</pre>
               </QuestionPane>
             </div>
 
@@ -534,6 +578,25 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         onInsertCode={handleInsertCode}
       />
 
+      {confirming === 'end' && (
+        <ConfirmDialog
+          title="End this interview?"
+          message="Everyone leaves, and the code, whiteboard and shared notes are deleted. Open Summary first if you want a copy."
+          confirmLabel="End interview"
+          onConfirm={handleEndRoom}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
+      {confirming === 'reset' && (
+        <ConfirmDialog
+          title="Clear the editor?"
+          message="This removes the code for everyone in the room."
+          confirmLabel="Clear code"
+          onConfirm={handleReset}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
+
       {showCountdown && (
         <CountdownOverlay onDone={() => setShowCountdown(false)} />
       )}
@@ -553,16 +616,18 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
 
       {showSummary && (
-        <SummaryModal
-          onClose={() => setShowSummary(false)}
-          roomId={roomId}
-          interviewType={interviewType}
-          language={language}
-          sharedMap={sharedMap}
-          editor={editor}
-          peers={peers}
-          wbApi={wbApi}
-        />
+        <Suspense fallback={<Loading text="Loading summary…" style={styles.overlay} />}>
+          <SummaryModal
+            onClose={() => setShowSummary(false)}
+            roomId={roomId}
+            interviewType={interviewType}
+            language={language}
+            sharedMap={sharedMap}
+            editor={editor}
+            peers={peers}
+            wbApi={wbApi}
+          />
+        </Suspense>
       )}
 
     </div>
@@ -576,7 +641,7 @@ const styles = {
     height: '100vh',
     background: '#1e1e1e',
     color: '#d4d4d4',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     position: 'relative',
     overflow: 'hidden',
   },
@@ -640,7 +705,7 @@ const styles = {
     transition: 'opacity 0.2s',
   }),
   dot: { width: '7px', height: '7px', borderRadius: '50%', display: 'inline-block', flexShrink: 0 },
-  peerName: { color: '#ccc', fontFamily: 'monospace', fontSize: '11px' },
+  peerName: { color: '#ccc', fontFamily: 'var(--font)', fontSize: '11px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   peerRole: (role) => ({
     fontSize: '10px',
     color: role === 'interviewer' ? '#7ab3f5' : role === 'interviewee' ? '#f57a7a' : '#666',
@@ -648,7 +713,7 @@ const styles = {
   }),
 
   roleRow: { display: 'flex', alignItems: 'center', gap: '6px' },
-  nameLabel: { fontSize: '12px', color: '#ccc' },
+  nameLabel: { fontSize: '12px', color: '#ccc', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   roleBadge: (role) => ({
     fontSize: '11px',
     padding: '2px 8px',
@@ -658,7 +723,7 @@ const styles = {
     background: role === 'interviewer' ? '#1a4a8a' : role === 'interviewee' ? '#4a1a1a' : '#2a2a2a',
     color: role === 'interviewer' ? '#7ab3f5' : role === 'interviewee' ? '#f57a7a' : '#888',
     fontWeight: 'bold',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     transition: 'background 0.25s, color 0.25s',
   }),
   swapBtn: {
@@ -686,11 +751,20 @@ const styles = {
     border: 'none',
     borderRadius: '4px',
     padding: '5px 16px',
+    minWidth: '104px',
     fontSize: '13px',
     cursor: running ? 'default' : 'pointer',
     fontWeight: 'bold',
     transition: 'background 0.2s',
   }),
+
+  stopButton: (running) => ({
+    background: '#3a1a1a', border: '1px solid #8b2020', borderRadius: '4px',
+    color: '#ff6b6b', fontSize: '13px', padding: '4px 14px', fontWeight: 'bold',
+    cursor: running ? 'pointer' : 'default', opacity: running ? 1 : 0.4,
+  }),
+
+  overlay: { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgba(0,0,0,0.75)', color: '#fff' },
 
   main: { flex: 1, overflow: 'hidden' },
   fill: { height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
@@ -740,7 +814,7 @@ const styles = {
     color: active ? '#d4d4d4' : '#666',
     fontSize: '12px',
     cursor: 'pointer',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     transition: 'color 0.15s',
     marginBottom: '-1px',
   }),
@@ -755,7 +829,7 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     background: '#1e1e1e',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   connectingCard: {
     background: '#2d2d2d',

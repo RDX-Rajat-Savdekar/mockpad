@@ -224,7 +224,7 @@ export default function QuestionPicker({ sharedMap, yText, onClose }) {
 
 const control = {
   background: '#3c3c3c', color: '#d4d4d4', border: '1px solid #666', borderRadius: '4px',
-  padding: '5px 8px', fontSize: '12px', fontFamily: 'monospace',
+  padding: '5px 8px', fontSize: '12px', fontFamily: 'var(--font)',
 }
 
 const styles = {
@@ -232,7 +232,7 @@ const styles = {
     margin: 'auto', width: 'min(760px, calc(100vw - 32px))', maxHeight: 'min(600px, calc(100vh - 32px))',
     flexDirection: 'column', display: 'flex', padding: 0, overflow: 'hidden',
     background: '#1e1e1e', color: '#d4d4d4', border: '1px solid #444', borderRadius: '8px',
-    boxShadow: '0 0 0 100vmax rgba(0,0,0,0.55)', fontFamily: 'monospace',
+    boxShadow: '0 0 0 100vmax rgba(0,0,0,0.55)', fontFamily: 'var(--font)',
   },
   header: { display: 'flex', alignItems: 'center', padding: '10px 14px', background: '#2d2d2d', borderBottom: '1px solid #444' },
   title: { flex: 1, fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0' },

@@ -89,7 +89,7 @@ const styles = {
     fontSize: '16px',
     fontWeight: 'bold',
     color: '#e0e0e0',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   list: {
     listStyle: 'none',
@@ -114,7 +114,7 @@ const styles = {
     fontSize: '13px',
     color: '#bbb',
     lineHeight: '1.55',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   btn: {
     width: '100%',
@@ -126,7 +126,7 @@ const styles = {
     fontSize: '14px',
     fontWeight: 'bold',
     cursor: 'pointer',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     transition: 'background 0.15s',
   },
 }

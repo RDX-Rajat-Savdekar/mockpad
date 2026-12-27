@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import QBankLinks from '../components/QBankLinks'
 import RoomPreview from '../components/RoomPreview'
 import { generateRoomId, setUsername, getUsername } from '../utils/roomId'
@@ -8,6 +8,7 @@ import '../styles/home.css'
 
 export default function Home() {
   const navigate = useNavigate()
+  const notice = useLocation().state?.notice
   const [name, setName] = useState(getUsername)
   const [room, setRoom] = useState('')
   const [error, setError] = useState(null) // { field: 'name' | 'room', message }
@@ -68,6 +69,7 @@ export default function Home() {
       <header className="home-bar"><h1>MockPad</h1></header>
 
       <main className="home-main">
+        {notice && <p role="status" className="home-notice">{notice}</p>}
         <section>
           <h2>Interview room</h2>
           <form onSubmit={handleCreate} noValidate className="home-row">
