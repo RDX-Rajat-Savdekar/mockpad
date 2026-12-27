@@ -1,8 +1,18 @@
 import { useSharedValue } from '../../hooks/useSharedValue'
 import QuestionPrompt from './QuestionPrompt'
 
-export default function QuestionPane({ sharedMap, isInterviewer, onBrowse }) {
+// `waitsForProject` is set in an AI round, where a project takes the place of the question.
+export default function QuestionPane({ waitsForProject, sharedMap, isInterviewer, onBrowse }) {
   const questionId = useSharedValue(sharedMap, 'questionId')
+  if (waitsForProject) {
+    return (
+      <div className="pane">
+        <div className="pane-header"><h2>Task</h2></div>
+        <p className="question-empty">The task appears here once {isInterviewer ? 'you start' : 'the interviewer starts'} a project.</p>
+      </div>
+    )
+  }
+
   return (
     <div className="pane">
       <div className="pane-header">

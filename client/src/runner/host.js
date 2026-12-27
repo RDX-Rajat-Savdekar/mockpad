@@ -5,6 +5,7 @@
 // Outcomes: finished, timeout, stopped, too-long, failed (the runner itself broke).
 
 const TIME_LIMIT_MS = 10_000
+const TEST_TIME_LIMIT_MS = 20_000 // a whole test suite, so one slow test still leaves time for the others
 
 const warm = {}
 let current = null
@@ -14,7 +15,7 @@ function start(language) {
   const { source, type } = WORKERS[language]
   // Not a blob URL: Chrome refuses to start a module worker from one in a sandboxed iframe.
   const url = `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
-  const job = { language, ready: false, output: '', worker: new Worker(url, { type }) }
+  const job = { language, ready: false, output: '', tests: new Map(), limit: TIME_LIMIT_MS, worker: new Worker(url, { type }) }
   job.worker.onmessage = ({ data }) => handle(job, data)
   job.worker.onerror = (e) => finish(job, 'failed', e.message || 'the runner could not start')
   if (language === 'python' && pythonFiles) job.worker.postMessage({ files: pythonFiles })
@@ -39,10 +40,11 @@ function prepare(language) {
 function handle(job, data) {
   if (data.ready) job.ready = true
   if (data.started && !job.timer) {
-    job.timer = setTimeout(() => finish(job, 'timeout'), TIME_LIMIT_MS)
+    job.timer = setTimeout(() => finish(job, 'timeout'), job.limit)
     parent.postMessage({ type: 'running' }, '*')
   }
   if (data.out) job.output += data.out
+  if (data.test) job.tests.set(data.test.id, data.test)
   if (data.tooLong) finish(job, 'too-long')
   if (data.done) finish(job, 'finished')
   if (data.failed) finish(job, 'failed', data.failed)
@@ -55,7 +57,7 @@ function finish(job, outcome, error) {
   if (warm[job.language] === job) delete warm[job.language]
   if (job !== current) return
   current = null
-  parent.postMessage({ type: 'result', outcome, error, output: job.output }, '*')
+  parent.postMessage({ type: 'result', outcome, error, output: job.output, tests: [...job.tests.values()] }, '*')
   if (job.language === 'python' && outcome !== 'failed') prepare('python')
 }
 
@@ -69,6 +71,7 @@ addEventListener('message', ({ source, data }) => {
     current = warm[data.language]
     delete warm[data.language]
     if (!current.ready) parent.postMessage({ type: 'loading' }, '*')
-    current.worker.postMessage({ code: data.code })
+    if (data.project) current.limit = TEST_TIME_LIMIT_MS
+    current.worker.postMessage({ code: data.code, project: data.project })
   }
 })

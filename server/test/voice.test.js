@@ -8,7 +8,7 @@ const { createVoice } = require('../voice')
 const { createUpsampler } = require('../voice/realtime')
 
 // Stands in for OpenAI. Nothing here talks to the real service.
-const ENV = { OPENAI_API_KEY: 'fake-key-for-tests', AI_ACCESS_CODE: 'open-sesame' }
+const ENV = { OPENAI_API_KEY: 'fake-key-for-tests', AI_ACCESS_CODE: 'open-sesame-for-tests' }
 const ORIGIN = 'https://mockpad-kappa.vercel.app'
 const ROOM = { code: 'x = 1', language: 'python', interviewType: 'leetcode', question: 'Two Sum' }
 const SECOND_OF_AUDIO = Buffer.alloc(48000).toString('base64')

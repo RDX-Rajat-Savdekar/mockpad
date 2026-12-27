@@ -8,6 +8,7 @@ import Requirements from '../rounds/Requirements'
 import Scorecard from '../rounds/Scorecard'
 import SharedScorecards from '../rounds/SharedScorecards'
 import StoryBank from '../rounds/StoryBank'
+import LazyAiRound from './LazyAiRound'
 import LazyWhiteboard from './LazyWhiteboard'
 
 const hasStories = ({ round }) => round.tools.includes('stories')
@@ -20,13 +21,15 @@ const hasStories = ({ round }) => round.tools.includes('stories')
  *   label    name shown everywhere
  *   render   (room) => content; `room` is the object built in pages/Room.jsx
  *   roles    optional; leave out for everyone. Others never get the panel rendered
- *   when     optional; ({ round, feedback }) => whether the room has this panel now
+ *   when     optional; ({ round, feedback, aiRound, aiStart, aiWanted, aiSide }) => whether the room has this panel now
  *   quiet    optional; opens only when chosen, for panels that turn up mid-interview
  *   keywords optional; more words that find its command
  *   icon     side panels only; a name from Icon.jsx
  *   tabLabel optional; (room) => text for the tab when it differs from `label`
  *   opensFor optional, center tabs only; the `firstTab` of rounds that open on it, when
  *            that is not its own id (see data/rounds/list.js)
+ *   ownsRun  optional, center tabs only; it runs its own code, so Run, Stop and the bottom
+ *            panel are hidden while it is open
  *   lazy     optional, center tabs only; not rendered until first opened
  *
  * Panels stay mounted once rendered, so switching tabs never loses their state.
@@ -37,6 +40,8 @@ export const SIDE_PANELS = [
     label: 'Guide',
     icon: 'guide',
     roles: ['interviewer'],
+    // An AI project brings its own notes for the interviewer.
+    when: ({ aiSide }) => !aiSide,
     keywords: 'interviewer hints follow-ups',
     render: (room) => <InterviewerGuide sharedMap={room.sharedMap} interviewType={room.interviewType} />,
   },
@@ -127,6 +132,26 @@ export const CENTER_TABS = [
     when: hasStories,
     keywords: 'behavioral story bank',
     render: () => <div className="rd-center"><StoryBank inRoom /></div>,
+  },
+  {
+    id: 'ai',
+    label: 'AI project',
+    when: ({ aiRound, aiStart, aiWanted }) => aiRound || aiStart !== null || aiWanted,
+    ownsRun: true,
+    lazy: true,
+    keywords: 'files tests assistant task',
+    render: (room) => (
+      <LazyAiRound
+        doc={room.doc}
+        awareness={room.awareness}
+        roomId={room.roomId}
+        myRole={room.role}
+        me={room.me}
+        kind={room.round.id.match(/^ai-(closed|open)$/)?.[1]}
+        sideContainer={room.aiContainer}
+        onView={room.onAiView}
+      />
+    ),
   },
 ]
 

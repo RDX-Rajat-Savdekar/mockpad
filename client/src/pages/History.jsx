@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Page from '../components/Page'
+import ProjectRecord from '../components/rounds/ProjectRecord'
 import ScorecardView from '../components/rounds/ScorecardView'
 import { findRound } from '../data/rounds'
 import { downloadText } from '../utils/download'
 import {
-  deleteSession, exportSessions, formatDuration, loadSessions, MIN_FOR_PROGRESS, progressByRound, sessionMarkdown,
+  deleteSession, exportSessions, formatDuration, loadSessions, MIN_FOR_PROGRESS, progressByRound, sessionMarkdown, sessionTitle,
 } from '../utils/sessions'
 import '../styles/rounds.css'
 
@@ -78,13 +79,14 @@ export default function History() {
 
 function Session({ session, onDelete }) {
   const { label } = findRound(session.round)
+  const title = sessionTitle(session)
   return (
     <li>
       <details>
         <summary>
-          <strong>{session.question?.title ?? `${label}, no question`}</strong>{' '}
+          <strong>{title ?? `${label}, no question`}</strong>{' '}
           <span className="rd-muted">
-            {[formatDate(session.savedAt), session.question && label, session.role, formatDuration(session.timeMs)].filter(Boolean).join(' · ')}
+            {[formatDate(session.savedAt), title && label, session.role, formatDuration(session.timeMs)].filter(Boolean).join(' · ')}
           </span>
         </summary>
         <div className="rd-stack">
@@ -98,6 +100,7 @@ function Session({ session, onDelete }) {
           ))}
           {session.requirements.trim() && <div><h3>Requirements</h3><p className="rd-text">{session.requirements}</p></div>}
           {session.estimates.trim() && <div><h3>Estimates</h3><p className="rd-text">{session.estimates}</p></div>}
+          {session.project && <ProjectRecord project={session.project} />}
           {session.code.trim() && <div><h3>Final code</h3><pre tabIndex={0}>{session.code}</pre></div>}
           <div className="rd-row">
             <button className="rd-btn" onClick={() => downloadText(sessionMarkdown(session), 'mockpad-session.md', 'text/markdown')}>Download</button>

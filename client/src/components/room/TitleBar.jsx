@@ -15,17 +15,18 @@ function rank({ role }) {
   return at === -1 ? ROLE_ORDER.length : at
 }
 
-export default function TitleBar({ sharedMap, people, isInterviewer, linkCopied, onCopyLink, onEnd, onOpenPalette, paletteShortcut }) {
+// `project` is the title of the AI project everyone is working on, if there is one.
+export default function TitleBar({ sharedMap, project, people, isInterviewer, linkCopied, onCopyLink, onEnd, onOpenPalette, paletteShortcut }) {
   const questionId = useSharedValue(sharedMap, 'questionId')
   const { data: question, failed } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
-  const title = !questionId ? 'No question yet' : question?.title ?? (failed ? 'Question did not load' : 'Loading question…')
+  const title = project ?? (!questionId ? 'No question yet' : question?.title ?? (failed ? 'Question did not load' : 'Loading question…'))
   const sorted = [...people].sort((a, b) => rank(a) - rank(b))
   const hidden = sorted.length - MAX_CHIPS
 
   return (
     <header className="title-bar" data-crowded={people.length > 2 || undefined}>
       <Link to="/" className="brand" title="Go to the MockPad home page">MockPad</Link>
-      <h1 className="room-title" title={title} data-empty={!questionId || undefined}>{title}</h1>
+      <h1 className="room-title" title={title} data-empty={(!project && !questionId) || undefined}>{title}</h1>
 
       <div className="peers">
         {sorted.slice(0, MAX_CHIPS).map((p, i) => (

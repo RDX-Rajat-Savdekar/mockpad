@@ -44,7 +44,8 @@ export default function StatusBar({
         <Icon name="summary" size={14} />Save copy
       </button>
       <StatusSelect label="Interview type" value={interviewType} options={INTERVIEW_TYPES} onChange={onType} />
-      <StatusSelect label="Language" value={language} options={LANGUAGES} onChange={onLanguage} />
+      {/* No language where the tab decides it. */}
+      {language && <StatusSelect label="Language" value={language} options={LANGUAGES} onChange={onLanguage} />}
     </footer>
   )
 }

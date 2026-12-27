@@ -10,8 +10,8 @@ export const ROUND_LIST = [
   { id: 'low-level-design', label: 'Low-level design', minutes: 45, roomType: 'system-design', questionType: 'lld', guide: 'lowLevelDesign', firstTab: 'code', tools: ['code', 'whiteboard', 'requirements'], ai: false, about: 'Design classes, then write the core' },
   { id: 'system-design', label: 'System design', minutes: 45, roomType: 'system-design', questionType: 'hld', guide: 'systemDesign', firstTab: 'whiteboard', tools: ['whiteboard', 'shapes', 'requirements', 'code'], ai: false, about: 'Opens on the whiteboard, with shared requirements' },
   { id: 'behavioral', label: 'Behavioral', minutes: 45, roomType: 'behavioral', questionType: 'behavioral', guide: 'behavioral', firstTab: 'stories', tools: ['stories'], ai: false, about: 'Tell your own stories and answer follow-ups' },
-  { id: 'ai-closed', label: 'AI coding, closed', minutes: 60, roomType: 'general', questionType: 'ai-assisted', guide: 'aiAssisted', firstTab: 'code', tools: ['code', 'ai'], ai: true, about: 'Fix and extend an existing project with AI' },
-  { id: 'ai-open', label: 'AI coding, open', minutes: 75, roomType: 'general', questionType: 'takehome', guide: 'openBuild', firstTab: 'code', tools: ['code', 'ai'], ai: true, about: 'Build from a loose brief with AI' },
+  { id: 'ai-closed', label: 'AI coding, closed', minutes: 60, roomType: 'general', questionType: 'ai-assisted', guide: 'aiAssisted', firstTab: 'ai', tools: ['code', 'ai'], ai: true, about: 'Fix and extend an existing project with AI' },
+  { id: 'ai-open', label: 'AI coding, open', minutes: 75, roomType: 'general', questionType: 'takehome', guide: 'openBuild', firstTab: 'ai', tools: ['code', 'ai'], ai: true, about: 'Build from a loose brief with AI' },
 ]
 
 export function roundPath(roomId, round) {

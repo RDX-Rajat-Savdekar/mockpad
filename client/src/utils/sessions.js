@@ -2,6 +2,7 @@ import { findRound } from '../data/rounds/index.js'
 import { SCORE_WORDS } from '../data/rounds/scorecards.js'
 import { keysWithPrefix, readJson, removeKey, writeJson } from './browserStore.js'
 import { cleanText, isObject } from './clean.js'
+import { cleanProject, fenced, projectMarkdown } from './projectRecord.js'
 import { asText } from './sharedValues.js'
 import { cleanScorecard, getDraft, hasContent, sameScorecard, sharedScorecards } from './scorecard.js'
 
@@ -21,8 +22,9 @@ export function elapsedMs(sharedMap) {
   return elapsed + (running ? Math.max(0, Date.now() - startedAt) : 0)
 }
 
-// Reads the room as it is now. Null when there is nothing worth keeping.
-export function buildSession({ doc, roomId, userId, role, round, question }) {
+// Reads the room as it is now. Null when there is nothing worth keeping. `project` is the
+// record of an AI coding round, if there was one.
+export function buildSession({ doc, roomId, userId, role, round, question, project = null }) {
   const sharedMap = doc.getMap('shared')
   const shared = sharedScorecards(sharedMap)
   const scorecards = shared.map(({ userId: author, about, ...card }) => ({
@@ -52,9 +54,10 @@ export function buildSession({ doc, roomId, userId, role, round, question }) {
     code: doc.getText('monaco').toString(),
     requirements: doc.getText('requirements').toString(),
     estimates: doc.getText('estimates').toString(),
+    project,
     scorecards,
   }
-  const empty = !question && !scorecards.length && !session.code.trim() && !session.requirements.trim() && !session.estimates.trim()
+  const empty = !question && !project && !scorecards.length && !session.code.trim() && !session.requirements.trim() && !session.estimates.trim()
   return empty ? null : cleanSession(session)
 }
 
@@ -72,6 +75,7 @@ function cleanSession(value) {
     code: cleanText(value.code, MAX_CODE),
     requirements: cleanText(value.requirements, MAX_NOTES),
     estimates: cleanText(value.estimates, MAX_NOTES),
+    project: cleanProject(value.project),
     scorecards: (Array.isArray(value.scorecards) ? value.scorecards : []).flatMap((card) => {
       const clean = cleanScorecard(card)
       if (!clean) return []
@@ -134,12 +138,12 @@ export function formatDuration(ms) {
   return minutes < 1 ? 'under a minute' : `${minutes} min`
 }
 
+export const sessionTitle = ({ question, project }) => question?.title ?? project?.title
+
 export function sessionMarkdown(session) {
   const round = findRound(session.round)
-  // A fence longer than any in the code, so the code cannot end it.
-  const fence = '`'.repeat(Math.max(3, ...(session.code.match(/`+/g) ?? []).map((run) => run.length + 1)))
   const lines = [
-    `# ${session.question?.title ?? `${round.label} practice`}`, '',
+    `# ${sessionTitle(session) ?? `${round.label} practice`}`, '',
     `- Round: ${round.label}`,
     `- Date: ${new Date(session.savedAt).toLocaleString()}`,
     `- Time taken: ${formatDuration(session.timeMs)}`,
@@ -157,6 +161,7 @@ export function sessionMarkdown(session) {
   }
   if (session.requirements) lines.push('', '## Requirements', '', session.requirements)
   if (session.estimates) lines.push('', '## Estimates', '', session.estimates)
-  if (session.code.trim()) lines.push('', '## Code', '', fence + session.language, session.code, fence)
+  if (session.project) lines.push('', projectMarkdown(session.project))
+  if (session.code.trim()) lines.push('', '## Code', '', fenced(session.code, session.language))
   return `${lines.join('\n')}\n`
 }

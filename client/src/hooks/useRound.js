@@ -17,6 +17,7 @@ export function useRound({ sharedMap, synced, interviewType, wanted }) {
     if ((sharedMap.get('interviewType') ?? round.roomType) !== round.roomType) return
     sharedMap.doc.transact(() => {
       sharedMap.set('round', round.id)
+      if (!sharedMap.has('interviewType')) sharedMap.set('interviewType', round.roomType)
       if (!sharedMap.has('timerDuration')) sharedMap.set('timerDuration', round.minutes * 60_000)
     })
   }, [synced, sharedMap, wanted])
@@ -27,6 +28,5 @@ export function useRound({ sharedMap, synced, interviewType, wanted }) {
     question,
     // The AI rule is only stated when someone chose this round.
     chosen: startedAs === round.id,
-    firstTab: findRound(startedAs)?.firstTab ?? 'code',
   }
 }
