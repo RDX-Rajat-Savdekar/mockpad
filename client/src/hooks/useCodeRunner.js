@@ -10,6 +10,11 @@ const JUDGE0_LIMIT_MS = 30_000
 
 const PRELOAD_DELAY_MS = 2000
 
+// Checked here as well as in the sandbox, where room code can break the check. The
+// server drops anyone who sends more than 2 MB.
+const OUTPUT_LIMIT = 20_000
+const clip = (value) => (typeof value === 'string' ? value.slice(0, OUTPUT_LIMIT) : '')
+
 const STATUS = {
   loading: 'Loading Python… the first time can take a few seconds.',
   running: 'Running...',
@@ -87,11 +92,11 @@ export function useCodeRunner(openLanguage) {
 
     if (outcome === 'failed') {
       trackCount('run_unavailable')
-      return `The code runner is unavailable right now (${error}). Try again in a minute.`
+      return `The code runner is unavailable right now (${clip(error)}). Try again in a minute.`
     }
     if (outcome !== 'stopped') trackCount('run_ok')
     if (outcome === 'finished') trackTiming(`run_${language}`, performance.now() - startedAt)
-    return [output.trimEnd(), NOTES[outcome]].filter(Boolean).join('\n\n') || 'No output'
+    return [clip(output).trimEnd(), NOTES[outcome]].filter(Boolean).join('\n\n') || 'No output'
   }
 
   return { runCode, stopRun: () => stopRef.current?.(), isRunning }
