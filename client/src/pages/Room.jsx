@@ -15,6 +15,7 @@ import FeaturesModal from '../components/FeaturesModal'
 import QuestionPane from '../components/question/QuestionPane'
 import GuidePane from '../components/question/GuidePane'
 import Loading from '../components/Loading'
+import VoiceBubble from '../components/voice/VoiceBubble'
 
 const Whiteboard = lazy(() => import('../components/Whiteboard'))
 const SummaryModal = lazy(() => import('../components/SummaryModal'))
@@ -597,6 +598,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         />
       )}
 
+      <VoiceBubble yText={yText} sharedMap={sharedMap} />
       {showCountdown && (
         <CountdownOverlay onDone={() => setShowCountdown(false)} />
       )}
