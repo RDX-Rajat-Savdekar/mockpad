@@ -31,7 +31,10 @@ test('a cursor stays with its text when someone else edits', () => {
 test('new shapes avoid the ones already there', () => {
   const size = { width: 150, height: 70 }
   const placed = []
-  for (let i = 0; i < 25; i++) placed.push({ ...freeSpot(placed, { x: 0, y: 0 }, size), ...size })
-  assert.equal(new Set(placed.map(({ x, y }) => `${x},${y}`)).size, 25)
-  assert.deepEqual(freeSpot([], { x: 0, y: 0 }, size), { x: -75, y: -35 })
+  const view = { x: 0, y: 0, width: 560, height: 500 }
+  for (let i = 0; i < 12; i++) placed.push({ ...freeSpot(placed, view, size), ...size })
+  assert.equal(new Set(placed.map(({ x, y }) => `${x},${y}`)).size, 12)
+  assert.ok(placed.slice(0, 5).every(({ x, y }) => x >= 0 && y >= 0 && x + 150 <= 560 && y + 70 <= 500))
+  assert.deepEqual(freeSpot([], view, size), { x: 205, y: 215 })
+  assert.deepEqual(freeSpot([], { x: 0, y: 0, width: 50, height: 50 }, size), { x: -38, y: 2 })
 })

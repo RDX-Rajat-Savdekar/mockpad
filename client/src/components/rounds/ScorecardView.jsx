@@ -11,7 +11,7 @@ export default function ScorecardView({ card, title }) {
           const score = card.scores[id]
           return (
             <li key={id}>
-              <b>{score ? `${score} of 4` : 'Not scored'}</b>
+              {score ? <b>{score} of 4</b> : <i>Not scored</i>}
               {label}
               {score && <small>{SCORE_WORDS[score - 1]}: {levels[score - 1]}</small>}
             </li>

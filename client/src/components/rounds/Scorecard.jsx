@@ -42,6 +42,11 @@ export default function Scorecard({ sharedMap, round, roomId, userId, userName }
       <p className="rd-muted">
         {shared ? 'Your changes stay private until you update the shared copy.' : 'Only you can see this until you share it.'}
       </p>
+      {draft.problem && (
+        <p role="alert" className="rd-error">
+          Your scorecard is only on this page and a refresh would lose it. {STORAGE_PROBLEMS[draft.problem]}
+        </p>
+      )}
 
       {round.scorecard.map((skill) => {
         const value = draft.scores[skill.id]
@@ -93,11 +98,6 @@ export default function Scorecard({ sharedMap, round, roomId, userId, userName }
       <p role="status" className="rd-muted">
         {upToDate ? 'Shared. Everyone in the room can see it.' : `${scored} of ${round.scorecard.length} scored`}
       </p>
-      {draft.problem && (
-        <p role="alert" className="rd-error">
-          Your scorecard is only on this page and a refresh would lose it. {STORAGE_PROBLEMS[draft.problem]}
-        </p>
-      )}
     </div>
   )
 }

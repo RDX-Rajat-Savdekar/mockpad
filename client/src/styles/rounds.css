@@ -96,7 +96,8 @@
 
 .rd-scores { list-style: none; }
 .rd-scores li { padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
-.rd-scores b { float: right; margin-left: var(--space-2); color: var(--select-text); }
+.rd-scores b, .rd-scores i { float: right; margin-left: var(--space-2); color: var(--select-text); }
+.rd-scores i { color: var(--text-muted); font-style: normal; }
 .rd-scores small { display: block; color: var(--text-muted); font-size: inherit; }
 
 /* ── Stories ── */
