@@ -1,9 +1,11 @@
 const http = require('http')
+const path = require('path')
 const { WebSocketServer } = require('ws')
 const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocket/bin/utils')
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
 const { createTelemetry } = require('./telemetry')
+const { createAi } = require('./ai')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
 const INACTIVITY_TTL = 5 * 60 * 1000       // empty room → delete after 5 min
@@ -18,7 +20,8 @@ const SWEEP_MS = 60 * 1000
 const MAX_TELEMETRY_BYTES = 16 * 1024
 
 const ldb = new LeveldbPersistence('./storage')
-const telemetry = createTelemetry(process.env.TELEMETRY_DIR || './telemetry-data')
+const TELEMETRY_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
+const telemetry = createTelemetry(TELEMETRY_DIR)
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -28,6 +31,12 @@ const hardTimers = new Map()
 const compactTimers = new Map()
 const roomCreatedAt = new Map()
 const terminatedRooms = new Set()
+
+const ai = createAi({
+  env: process.env,
+  isRoomOpen: (roomName) => Boolean(roomConnections.get(roomName)?.size),
+  usageFile: path.join(TELEMETRY_DIR, 'ai-usage.json'),
+})
 
 function totalConnections() {
   let n = 0
@@ -58,6 +67,7 @@ async function deleteRoom(roomName, reason) {
   hardTimers.delete(roomName)
   compactTimers.delete(roomName)
   roomCreatedAt.delete(roomName)
+  ai.forgetRoom(roomName)
 
   // Remove from tracking first so ws 'close' handlers don't re-arm inactivity timers
   const conns = roomConnections.get(roomName)
@@ -168,6 +178,8 @@ const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-passkey')
+
+  if (ai.handle(req, res)) return
 
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
 
