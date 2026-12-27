@@ -1,0 +1,1 @@
+{"approach":"One pass, three counters. 50 and 80 are without honors. Above 80 is honors.","complexity":{"time":"O(N)","space":"O(1)"},"pitfalls":["50 and 80 are passed without honors, not failed and not honors","Return the three counts in that order, not the scores"]}

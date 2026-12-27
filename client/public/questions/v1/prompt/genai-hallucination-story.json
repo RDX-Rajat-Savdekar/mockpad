@@ -1,0 +1,1 @@
+{"id":"genai-hallucination-story","title":"LLM hallucinated during development","type":"genai","difficulty":"unknown","prompt":"Tell me about a time an LLM hallucinated code, APIs, or logic during development. How did you detect it, and how did you resolve it.","examples":[],"hasGuide":false,"hasFollowUps":false}

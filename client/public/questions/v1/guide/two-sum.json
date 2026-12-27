@@ -1,0 +1,1 @@
+{"approach":"One pass: store value → index. For each x, look up target-x.","code":"def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []\n","complexity":{"time":"O(n)","space":"O(n)"},"pitfalls":["Do not reuse the same index"]}

@@ -1,0 +1,1 @@
+{"id":"genai-prompt-injection","title":"Prompt injection defenses","type":"genai","difficulty":"unknown","prompt":"How do you protect a production LLM system against direct and indirect prompt injection attacks?","examples":[],"hasGuide":false,"hasFollowUps":false}

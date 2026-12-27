@@ -1,0 +1,1 @@
+["Shortest path (fewest hops) instead of any path — unweighted BFS","Weighted transitions (cost / conversion / traffic) — Dijkstra + parent pointers","High TPS / sub-5ms — parent map instead of copying paths; cache or precompute frequent (start, target) pairs"]

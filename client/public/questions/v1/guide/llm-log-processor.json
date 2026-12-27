@@ -1,0 +1,1 @@
+{"approach":"Parse the enum out of messy model text (last token / regex). ThreadPool or asyncio for IO-bound calls. Do not assume one-word responses.","pitfalls":[]}

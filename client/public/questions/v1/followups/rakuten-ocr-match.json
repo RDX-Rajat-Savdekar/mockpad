@@ -1,0 +1,1 @@
+["Numbers consume a variable span of the other string, so greedy digit matching fails — needs backtracking or DP with memoization","Multi-digit numbers with no leading zeros simplify parsing"]

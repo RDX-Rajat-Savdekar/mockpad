@@ -1,0 +1,1 @@
+{"id":"genai-streaming-fallback","title":"Streaming LLM with fallbacks","type":"genai","difficulty":"unknown","prompt":"How would you architect a streaming LLM response system with fallback mechanisms for latency-critical user interfaces?","examples":[],"hasGuide":false,"hasFollowUps":false}

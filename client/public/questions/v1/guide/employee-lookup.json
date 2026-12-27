@@ -1,0 +1,1 @@
+{"approach":"Controller / Service / Repository. DTOs at the edge. Parameterized queries. Auth + RBAC on every write. Rate limit search. Audit log mutations.","pitfalls":[]}

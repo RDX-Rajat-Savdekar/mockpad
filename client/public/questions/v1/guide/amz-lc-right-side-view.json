@@ -1,0 +1,1 @@
+{"approach":"BFS level order; take the last node on each level. Or DFS right-first and record the first visit at each depth.","complexity":{"time":"O(n)","space":"O(n)"},"pitfalls":[]}

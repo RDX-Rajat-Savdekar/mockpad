@@ -1,0 +1,1 @@
+{"id":"amz-file-filtering","title":"File filtering system","type":"lld","difficulty":"unknown","prompt":"Design a file filtering system. Filters for name, size, type, extension. Filters should be composable.","examples":[],"hasGuide":false,"hasFollowUps":false}

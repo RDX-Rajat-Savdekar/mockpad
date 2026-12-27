@@ -1,0 +1,1 @@
+{"id":"genai-guardrails","title":"Deterministic guardrails","type":"genai","difficulty":"unknown","prompt":"How do you implement deterministic guardrail layers around non-deterministic model outputs?","examples":[],"hasGuide":false,"hasFollowUps":false}
