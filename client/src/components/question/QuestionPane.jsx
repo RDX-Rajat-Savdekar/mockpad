@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSharedValue } from '../../hooks/useSharedValue'
+import { useRevealedFollowUps, useSharedValue } from '../../hooks/useSharedValue'
 import PaneTabs from './PaneTabs'
 import QuestionPicker from './QuestionPicker'
 import QuestionPrompt from './QuestionPrompt'
@@ -7,7 +7,7 @@ import QuestionPrompt from './QuestionPrompt'
 // Question and Output share one pane. It turns to whichever changed last.
 export default function QuestionPane({ sharedMap, yText, myRole, output, children }) {
   const questionId = useSharedValue(sharedMap, 'questionId')
-  const revealed = useSharedValue(sharedMap, 'questionFollowUps')
+  const revealed = useRevealedFollowUps(sharedMap)
   const [tab, setTab] = useState(questionId || !output ? 'Question' : 'Output')
   const [seen, setSeen] = useState({ questionId, revealed, output })
   const [picking, setPicking] = useState(false)
