@@ -12,7 +12,7 @@ export function parseRoomInput(input) {
       // The base lets links copied without https:// parse too.
       const url = new URL(text, window.location.origin)
       id = decodeURIComponent(url.pathname.match(/\/room\/([^/]+)/)[1])
-      for (const key of ['lang', 'type']) {
+      for (const key of ['lang', 'type', 'round']) {
         const value = url.searchParams.get(key)
         if (value) params.set(key, value)
       }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { GUIDES, QUESTION_TYPES, ROOM_TYPE_GUIDES } from '../../data/interviewGuides'
+import { GUIDES } from '../../data/interviewGuides'
+import { guideFor } from '../../data/rounds'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useRevealedFollowUps, useSharedValue } from '../../hooks/useSharedValue'
 import LoadState from './LoadState'
@@ -9,13 +10,15 @@ import PlainText from './PlainText'
 // may be written to it. Revealing a follow-up shares only its position in the list.
 export default function InterviewerGuide({ sharedMap, interviewType }) {
   const questionId = useSharedValue(sharedMap, 'questionId')
+  const startedAs = useSharedValue(sharedMap, 'round')
   const { data: question, failed, retry } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
 
   if (questionId && !question) return <div style={styles.body}><LoadState failed={failed} retry={retry} what="the guide" /></div>
 
-  const guideId = QUESTION_TYPES[question?.type]?.guide ?? ROOM_TYPE_GUIDES[interviewType] ?? 'discussion'
+  const guideId = guideFor({ questionType: question?.type, startedAs, interviewType })
   return (
     <div key={questionId} style={styles.body} tabIndex={0} role="region" aria-label="Interviewer guide">
+      <div style={styles.muted}>Only you see this</div>
       <PhaseGuide key={guideId} guide={GUIDES[guideId]} sharedMap={sharedMap} />
       {question && <QuestionNotes question={question} sharedMap={sharedMap} />}
     </div>
@@ -102,15 +105,20 @@ function NextHint({ hints, label }) {
 function QuestionNotes({ question, sharedMap }) {
   const guide = useQuestionFile(question.hasGuide ? `guide/${question.id}` : null)
   const followUps = useQuestionFile(question.hasFollowUps ? `followups/${question.id}` : null)
-  const { approach, code, complexity, pitfalls = [] } = guide.data ?? {}
+  const { approach, code, complexity, lookFor = [], pitfalls = [] } = guide.data ?? {}
 
   return (
     <>
-      <div style={styles.divider}>Notes for this question</div>
+      <div style={styles.divider}>Notes for this question{question.source && `, written by ${question.source}`}</div>
       {!question.hasGuide && (
         <div style={styles.muted}>QBank has no answer notes for this question, so there is only the general guidance above.</div>
       )}
       {question.hasGuide && !guide.data && <LoadState failed={guide.failed} retry={guide.retry} what="the notes" />}
+      {lookFor.length > 0 && (
+        <Section title={`What to look for (${lookFor.length})`}>
+          <ul style={styles.watch}>{lookFor.map((item) => <li key={item}>{item}</li>)}</ul>
+        </Section>
+      )}
       {(approach || code) && (
         <Section title="Solution">
           {approach && <div style={styles.text}><PlainText text={approach} /></div>}
