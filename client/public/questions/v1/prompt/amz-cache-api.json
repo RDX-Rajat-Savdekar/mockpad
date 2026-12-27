@@ -1,0 +1,1 @@
+{"id":"amz-cache-api","title":"Cache API with pluggable eviction","type":"lld","difficulty":"unknown","prompt":"Design a cache used by multiple teams. Eviction strategy should be pluggable. Follow-up: evict keys starting with abc.","examples":[],"hasGuide":false,"hasFollowUps":true}

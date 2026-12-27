@@ -1,0 +1,1 @@
+{"approach":"The code compiles. Interface methods are implicitly public abstract, so writing that explicitly is valid. An abstract class does not have to implement the interface methods.","pitfalls":["The source summary truncates some option wording. The recorded answer is that the snippet compiles."]}

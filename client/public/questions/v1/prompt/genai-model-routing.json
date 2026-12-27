@@ -1,0 +1,1 @@
+{"id":"genai-model-routing","title":"Cost-aware model routing","type":"genai","difficulty":"unknown","prompt":"How would you design a cost-aware model routing layer that directs simple tasks to small models and complex tasks to large models?","examples":[],"hasGuide":false,"hasFollowUps":false}

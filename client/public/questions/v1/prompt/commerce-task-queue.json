@@ -1,0 +1,1 @@
+{"id":"commerce-task-queue","title":"Task queue manager with concurrency limit","type":"lld","difficulty":"unknown","prompt":"Build a task queue manager in progressive levels: (a) unlimited concurrency, (b) concurrency limit of 3, (c) edge cases like near-simultaneous completion. Reported CommerceIQ R2/R3.","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"id":"amz-notification-system","title":"Notification system","type":"lld","difficulty":"unknown","prompt":"Support SMS, email, and push. Each channel has a different implementation.","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"id":"genai-hybrid-search","title":"Sparse vs dense vs hybrid search","type":"genai","difficulty":"unknown","prompt":"Compare sparse search (BM25), dense vector search, and hybrid search. When is hybrid search necessary?","examples":[],"hasGuide":false,"hasFollowUps":false}

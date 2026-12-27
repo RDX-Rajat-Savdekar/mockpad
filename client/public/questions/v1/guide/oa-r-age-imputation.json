@@ -1,0 +1,1 @@
+{"approach":"E. Select rows where CustID is NA, and fill Age with mean(Age, na.rm = TRUE).","pitfalls":["The mask is missing CustID, not missing Age","mean() without na.rm returns NA when Age itself has missing values"]}

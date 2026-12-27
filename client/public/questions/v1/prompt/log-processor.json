@@ -1,0 +1,1 @@
+{"id":"log-processor","title":"log_processor.py","type":"debug","difficulty":"medium","prompt":"A Python class processes structured log strings with four methods: `filter_by_keyword`, `count_error_levels`, `get_unique_users`, `summarize_by_user`. The methods are buggy. Get all of them passing.","examples":[],"hasGuide":true,"hasFollowUps":false}

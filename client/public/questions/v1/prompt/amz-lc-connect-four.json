@@ -1,0 +1,1 @@
+{"id":"amz-lc-connect-four","title":"Connect Four winner from last move","type":"dsa","difficulty":"unknown","prompt":"Connect Four winner from last move. Given the last move, determine whether the player won (4 in a row).","examples":[],"hasGuide":false,"hasFollowUps":false}

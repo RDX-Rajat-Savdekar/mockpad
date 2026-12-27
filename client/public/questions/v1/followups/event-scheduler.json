@@ -1,0 +1,1 @@
+["Nanosecond timestamps and a busy loop can skip exact-match lookups. Sweep every timestamp <= now, or use a min-heap, timing wheel, or sleep-until the next deadline.","Storing event names as strings forces parsing. Accept std::function<void()> or another callback so the scheduler invokes opaque work."]

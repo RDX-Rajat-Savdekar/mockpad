@@ -1,0 +1,1 @@
+{"id":"genai-accuracy-latency-cost","title":"Accuracy / latency / cost triangle","type":"genai","difficulty":"unknown","prompt":"How do you navigate the trade-off triangle between model accuracy, response latency, and token cost in high-volume applications?","examples":[],"hasGuide":false,"hasFollowUps":false}

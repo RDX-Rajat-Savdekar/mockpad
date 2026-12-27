@@ -1,0 +1,1 @@
+{"id":"amz-lc-weighted-lottery","title":"Weighted lottery winners","type":"dsa","difficulty":"unknown","prompt":"Weighted lottery winners. Winners proportional to purchase amount. Return K winners. Follow-ups: unique winners only; optimize space.","examples":[],"hasGuide":false,"hasFollowUps":true}

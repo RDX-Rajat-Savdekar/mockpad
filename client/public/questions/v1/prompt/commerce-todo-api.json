@@ -1,0 +1,1 @@
+{"id":"commerce-todo-api","title":"In-memory todo list API","type":"ai-assisted","difficulty":"unknown","prompt":"Build an in-memory todo list API: GET /todos, POST /todos, DELETE /todos/:id. No database. CommerceIQ official practice prompt.","examples":[],"hasGuide":false,"hasFollowUps":false}

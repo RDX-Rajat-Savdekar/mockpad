@@ -1,0 +1,1 @@
+{"id":"goog-offset-iterator","title":"Offset array then iterator","type":"dsa","difficulty":"unknown","prompt":"Given an array and an offset: if the offset is +3 return the first 3, if -1 then the last 1 (notes say last 3 for -1). Follow-up: instead of an array you have an iterator with hasNext and getNext.","examples":[],"hasGuide":false,"hasFollowUps":true}

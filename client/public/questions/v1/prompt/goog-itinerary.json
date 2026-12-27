@@ -1,0 +1,1 @@
+{"id":"goog-itinerary","title":"Itinerary validity over airports","type":"dsa","difficulty":"unknown","prompt":"You are given a start time and end time for an itinerary along with src and destination. You are given a list of airports which signifies where flights are present. Tell whether the itinerary is valid.","examples":[],"hasGuide":false,"hasFollowUps":false}

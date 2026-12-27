@@ -1,0 +1,1 @@
+{"id":"amz-noodle-bowl","title":"Noodle bowl pricing system","type":"lld","difficulty":"unknown","prompt":"Design a noodle restaurant pricing system. Each bowl has exactly one soup base, exactly one size, and zero or more add-ons. Total = (size multiplier × soup price) + sum(add-ons). Follow-up: more add-ons later.","examples":[],"hasGuide":false,"hasFollowUps":true}

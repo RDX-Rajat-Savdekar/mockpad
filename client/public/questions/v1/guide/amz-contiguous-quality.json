@@ -1,0 +1,1 @@
+{"approach":"Equal values must form one block. Paying to recolor a value is cheaper than leaving split groups. Work from frequencies and the spans of each value.","complexity":{"time":"O(n log n) or better depending on grouping","space":"O(n)"},"pitfalls":[]}

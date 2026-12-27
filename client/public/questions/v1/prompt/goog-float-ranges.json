@@ -1,0 +1,1 @@
+{"id":"goog-float-ranges","title":"Float ranges A minus B","type":"dsa","difficulty":"unknown","prompt":"Float ranges given, e.g. (2.3, 4.5) and (3.5, 7.5). Return what is in A but not in B. Follow-up: multiple ranges in A and B.","examples":[],"hasGuide":false,"hasFollowUps":true}

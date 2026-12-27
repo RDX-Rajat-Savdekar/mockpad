@@ -1,0 +1,1 @@
+{"id":"genai-chunking","title":"Chunking strategy","type":"genai","difficulty":"unknown","prompt":"How do you evaluate and choose the right chunking strategy (fixed vs. semantic vs. sliding window) for a document corpus?","examples":[],"hasGuide":false,"hasFollowUps":false}

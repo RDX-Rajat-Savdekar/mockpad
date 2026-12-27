@@ -1,0 +1,1 @@
+{"approach":"A, B, C, and E. RNNs fit ordered sequences. A single static image has no time axis, so plain image processing is the option left out.","pitfalls":[]}

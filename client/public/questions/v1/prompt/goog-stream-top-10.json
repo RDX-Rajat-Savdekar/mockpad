@@ -1,0 +1,1 @@
+{"id":"goog-stream-top-10","title":"Stream top 10 by order count","type":"dsa","difficulty":"unknown","prompt":"From a stream of (id, numberOfOrder), show the top 10.","examples":[],"hasGuide":false,"hasFollowUps":false}
