@@ -20,7 +20,7 @@ function connectionWords(status, synced) {
 }
 
 export default function StatusBar({
-  status, synced, people, role, onRole, onSwap, interviewType, onType, language, onLanguage,
+  status, synced, people, role, onRole, onSwap, round, chosen, onSaveCopy, interviewType, onType, language, onLanguage,
 }) {
   return (
     <footer className="status-bar">
@@ -35,6 +35,14 @@ export default function StatusBar({
         <Icon name="swap" size={14} />Swap roles
       </button>
       <div className="grow" />
+      <span className="status-round" title={`Round: ${round.label}`}>
+        <strong>{round.label}</strong>
+        {/* The length and the AI rule are only stated when someone chose this round. */}
+        {chosen && <span>{round.minutes} min · {round.ai ? 'AI allowed' : 'No AI'}</span>}
+      </span>
+      <button className="status-button" onClick={onSaveCopy} title="Keep a copy in this browser’s history">
+        <Icon name="summary" size={14} />Save copy
+      </button>
       <StatusSelect label="Interview type" value={interviewType} options={INTERVIEW_TYPES} onChange={onType} />
       <StatusSelect label="Language" value={language} options={LANGUAGES} onChange={onLanguage} />
     </footer>

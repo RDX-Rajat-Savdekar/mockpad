@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { findRound } from '../data/rounds'
+import { sharedScorecards } from '../utils/scorecard'
 import { asNote } from '../utils/sharedValues'
 import { timerElapsed } from '../utils/timer'
 
@@ -23,6 +25,16 @@ function buildMarkdown({ roomId, interviewType, language, sharedMap, editor, pee
   const notesSection = notes.length
     ? notes.map(n => `### ${n.name} · ${n.role}\n\n${n.text}`).join('\n\n---\n\n')
     : '_No shared notes._'
+
+  const design = ['Requirements', 'Estimates'].flatMap((title) => {
+    const text = sharedMap.doc.getText(title.toLowerCase()).toString().trim()
+    return text ? [`## ${title}\n\n${text}\n\n---\n\n`] : []
+  }).join('')
+  const scorecards = sharedScorecards(sharedMap).map((card) => {
+    const scores = findRound(card.round).scorecard.map(({ id, label }) => `- ${label}: ${card.scores[id] ? `${card.scores[id]} of 4` : 'not scored'}`)
+    const comments = [card.strengths && `**Strengths:** ${card.strengths}`, card.workOn && `**Work on:** ${card.workOn}`].filter(Boolean)
+    return `## Scorecard from ${card.from}\n\n${[scores.join('\n'), ...comments].join('\n\n')}\n\n---\n\n`
+  }).join('')
 
   return `# MockPad — Interview Summary
 
@@ -48,7 +60,7 @@ ${code || '(empty)'}
 
 ---
 
-## Notes
+${design}${scorecards}## Notes
 
 ${notesSection}`.trim()
 }
@@ -98,7 +110,7 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
         elements,
         appState: {
           ...wbApi.getAppState(),
-          exportWithDarkMode: true,
+          exportWithDarkMode: false, // true would invert the board's colours,
           exportBackground: true,
         },
         files: wbApi.getFiles(),

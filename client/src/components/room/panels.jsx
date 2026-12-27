@@ -3,7 +3,14 @@ import Editor from '../Editor'
 import { NotesPanel } from '../Notes'
 import ResourcesPanel from '../ResourcesPanel'
 import InterviewerGuide from '../question/InterviewerGuide'
+import Probes from '../rounds/Probes'
+import Requirements from '../rounds/Requirements'
+import Scorecard from '../rounds/Scorecard'
+import SharedScorecards from '../rounds/SharedScorecards'
+import StoryBank from '../rounds/StoryBank'
 import LazyWhiteboard from './LazyWhiteboard'
+
+const hasStories = ({ round }) => round.tools.includes('stories')
 
 /*
  * Every panel in the room. One entry here adds the tab, its button in the left bar
@@ -13,11 +20,13 @@ import LazyWhiteboard from './LazyWhiteboard'
  *   label    name shown everywhere
  *   render   (room) => content; `room` is the object built in pages/Room.jsx
  *   roles    optional; leave out for everyone. Others never get the panel rendered
+ *   when     optional; ({ round, feedback }) => whether the room has this panel now
+ *   quiet    optional; opens only when chosen, for panels that turn up mid-interview
  *   keywords optional; more words that find its command
  *   icon     side panels only; a name from Icon.jsx
- *   hint     optional; a few words at the right of the tab row while it is open
  *   tabLabel optional; (room) => text for the tab when it differs from `label`
- *   opensFor optional, center tabs only; interview types that open on this tab
+ *   opensFor optional, center tabs only; the `firstTab` of rounds that open on it, when
+ *            that is not its own id (see data/rounds/list.js)
  *   lazy     optional, center tabs only; not rendered until first opened
  *
  * Panels stay mounted once rendered, so switching tabs never loses their state.
@@ -28,9 +37,42 @@ export const SIDE_PANELS = [
     label: 'Guide',
     icon: 'guide',
     roles: ['interviewer'],
-    hint: 'Only you see this',
     keywords: 'interviewer hints follow-ups',
     render: (room) => <InterviewerGuide sharedMap={room.sharedMap} interviewType={room.interviewType} />,
+  },
+  {
+    id: 'scorecard',
+    label: 'Scorecard',
+    icon: 'scorecard',
+    roles: ['interviewer'],
+    keywords: 'score rubric feedback share',
+    render: (room) => (
+      <Scorecard
+        key={room.round.id}
+        sharedMap={room.sharedMap}
+        round={room.round}
+        roomId={room.roomId}
+        userId={room.userId}
+        userName={room.userName}
+      />
+    ),
+  },
+  {
+    id: 'requirements',
+    label: 'Requirements',
+    icon: 'requirements',
+    when: ({ round }) => round.tools.includes('requirements'),
+    keywords: 'estimates scale',
+    render: (room) => <Requirements doc={room.doc} readOnly={room.role === 'viewer'} />,
+  },
+  {
+    id: 'feedback',
+    label: 'Feedback',
+    icon: 'feedback',
+    when: ({ feedback }) => feedback.length > 0,
+    quiet: true,
+    keywords: 'shared scorecard',
+    render: (room) => <SharedScorecards cards={room.feedback} />,
   },
   {
     id: 'notes',
@@ -59,9 +101,32 @@ export const CENTER_TABS = [
     id: 'whiteboard',
     label: 'Whiteboard',
     keywords: 'board draw',
-    opensFor: ['system-design'],
     lazy: true,
-    render: (room) => <LazyWhiteboard doc={room.doc} awareness={room.awareness} onApi={room.onWhiteboardApi} />,
+    render: (room) => (
+      <LazyWhiteboard
+        doc={room.doc}
+        awareness={room.awareness}
+        onApi={room.onWhiteboardApi}
+        shapesApi={room.round.tools.includes('shapes') && room.role !== 'viewer' ? room.whiteboardApi : null}
+      />
+    ),
+  },
+  {
+    id: 'probes',
+    label: 'Probes',
+    roles: ['interviewer'],
+    when: hasStories,
+    opensFor: 'stories',
+    keywords: 'behavioral follow-ups',
+    render: ({ question }) => <div className="rd-center"><Probes key={question?.id} question={question} /></div>,
+  },
+  {
+    id: 'stories',
+    label: 'My stories',
+    roles: ['interviewee'],
+    when: hasStories,
+    keywords: 'behavioral story bank',
+    render: () => <div className="rd-center"><StoryBank inRoom /></div>,
   },
 ]
 

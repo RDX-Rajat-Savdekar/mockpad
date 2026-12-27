@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CaptureUpdateAction, Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
+import '../styles/whiteboard.css'
 import { asColor, asText } from '../utils/sharedValues'
 import { mergeElements, throttle, writeElements } from '../utils/whiteboardSync'
 
@@ -19,6 +20,9 @@ const SYSTEM_DESIGN_DEFAULTS = {
   currentItemFontSize: 16,
   currentItemTextAlign: 'center',
 }
+
+// Images were never sent to the room, so only the person adding one could see it.
+const UI_OPTIONS = { tools: { image: false } }
 
 export default function Whiteboard({ doc, awareness, onApi }) {
   const apiRef          = useRef(null)
@@ -95,7 +99,7 @@ export default function Whiteboard({ doc, awareness, onApi }) {
         const pointer = state.wbPointer
         if (!user) return
         collaborators.set(user.userId ?? String(clientID), {
-          pointer:  pointer ?? { x: 0, y: 0, tool: 'pointer' },
+          pointer,  // none until they first move over the board
           username: asText(user.name, 'User'),
           color:    { background: asColor(user.color), stroke: asColor(user.color) },
           isCurrentUser: false,
@@ -122,12 +126,13 @@ export default function Whiteboard({ doc, awareness, onApi }) {
   const handlePointerUpdate = useCallback(({ pointer }) => pushPointer(pointer), [pushPointer])
 
   return (
-    <div style={{ height: '100%', width: '100%' }}>
+    <div style={{ height: '100%', width: '100%', minHeight: 0 }}>
       <Excalidraw
         excalidrawAPI={onApiReady}
         onChange={handleChange}
         onPointerUpdate={handlePointerUpdate}
         theme="dark"
+        UIOptions={UI_OPTIONS}
         initialData={{ appState: SYSTEM_DESIGN_DEFAULTS }}
       />
     </div>

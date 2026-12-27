@@ -6,9 +6,22 @@
   background: var(--surface-raised);
   border-bottom: 1px solid var(--border);
 }
-/* More tabs than fit go to a second line, so none is ever cut off. */
-.tab-list { display: flex; flex: 1; flex-wrap: wrap; min-width: 0; }
+/* More tabs than fit scroll sideways. A shade shows on each edge that has more behind it:
+   the first two layers move with the tabs and cover the shades at either end. */
+.tab-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  background:
+    linear-gradient(90deg, var(--surface-raised) 30%, transparent) 0 0 / 40px 100% no-repeat local,
+    linear-gradient(-90deg, var(--surface-raised) 30%, transparent) 100% 0 / 40px 100% no-repeat local,
+    linear-gradient(90deg, rgb(0 0 0 / 0.6), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(-90deg, rgb(0 0 0 / 0.6), transparent) 100% 0 / 14px 100% no-repeat scroll;
+}
 .tab {
+  flex-shrink: 0;
   min-height: calc(var(--tab-height) - 1px);
   padding: 0 var(--space-3);
   background: none;
@@ -22,8 +35,8 @@
 }
 .tab:hover { color: var(--text); }
 .tab[aria-selected='true'] {
-  margin-bottom: -1px;
   background: var(--surface);
   border-top-color: var(--select);
   color: var(--text-strong);
 }
+.tab-new { color: var(--ok-text); font-size: var(--text-xs); }

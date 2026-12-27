@@ -22,7 +22,7 @@ export default function CenterPanel({ panels, room, layout, opened }) {
           </button>
         </div>
       </Tabs>
-      <PanelStack panels={panels} active={layout.editorTab} room={room} opened={opened} />
+      <PanelStack panels={panels} active={layout.editorTab} room={room} opened={opened} onUse={layout.keep} />
     </main>
   )
 }

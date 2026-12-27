@@ -14,7 +14,7 @@ export function parseRoomInput(input) {
       const url = new URL(text.startsWith(`${host}/`) ? `${origin}${text.slice(host.length)}` : text, origin)
       if (url.origin !== origin) return null
       id = decodeURIComponent(url.pathname.match(/^\/room\/([^/]+)/)[1])
-      for (const key of ['lang', 'type']) {
+      for (const key of ['lang', 'type', 'round']) {
         const value = url.searchParams.get(key)
         if (value) params.set(key, value)
       }

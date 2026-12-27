@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
-import { activePanel, bottomOpenForType, panelsFor, parseSizes, parseView, tabForType } from '../src/utils/roomLayout.js'
+import { ROUND_LIST } from '../src/data/rounds/list.js'
+import { activePanel, bottomOpenForRound, panelsFor, parseSizes, parseView, tabForRound } from '../src/utils/roomLayout.js'
 
 const SIDE = [{ id: 'guide', roles: ['interviewer'] }, { id: 'notes' }]
-const CENTER = [{ id: 'code' }, { id: 'whiteboard', opensFor: ['system-design'] }]
+const CENTER = [{ id: 'code' }, { id: 'whiteboard' }, { id: 'probes', opensFor: 'stories' }]
 
 test('unreadable or hostile saved layouts fall back to everything open', () => {
   for (const raw of [null, '', '{', 'null', '7', '[]', '{"sideOpen":"no","bottomOpen":1,"sideTab":{}}']) {
@@ -36,9 +37,21 @@ test('the guide is only ever a panel for the interviewer', () => {
   }
 })
 
-test('system design starts on the whiteboard with the bottom panel folded', () => {
-  assert.strictEqual(tabForType(CENTER, 'system-design'), 'whiteboard')
-  assert.strictEqual(tabForType(CENTER, 'leetcode'), 'code')
-  assert.strictEqual(bottomOpenForType('system-design'), false)
-  assert.strictEqual(bottomOpenForType('general'), true)
+test('each round opens on its own tab, and only code rounds start with the output open', () => {
+  const opens = Object.fromEntries(ROUND_LIST.map((round) => [round.id, [tabForRound(CENTER, round), bottomOpenForRound(round)]]))
+  assert.deepStrictEqual(opens['system-design'], ['whiteboard', false])
+  assert.deepStrictEqual(opens['low-level-design'], ['code', true])
+  assert.deepStrictEqual(opens.behavioral, ['probes', false])
+  assert.deepStrictEqual(opens.algorithms, ['code', true])
+  // Someone without the round's tab, such as a viewer, still gets one.
+  assert.strictEqual(tabForRound([{ id: 'code' }], { firstTab: 'stories' }), 'code')
+})
+
+test('a panel can depend on the room, and a quiet one never opens by itself', () => {
+  const panels = [{ id: 'feedback', quiet: true, when: ({ feedback }) => feedback.length > 0 }, { id: 'notes' }]
+  assert.deepStrictEqual(panelsFor(panels, 'interviewee', { feedback: [] }).map((p) => p.id), ['notes'])
+  const shown = panelsFor(panels, 'interviewee', { feedback: [1] })
+  assert.strictEqual(shown.length, 2)
+  assert.strictEqual(activePanel(shown, null), 'notes')
+  assert.strictEqual(activePanel(shown, 'feedback'), 'feedback')
 })
