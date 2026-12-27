@@ -134,6 +134,31 @@ export function useWebRTC(provider) {
     }
   }
 
+  function stopRecording() {
+    if (recorderRef.current?.state === 'recording') {
+      recorderRef.current.stop()
+    }
+    recorderRef.current = null
+    setIsRecording(false)
+  }
+
+  function endCall(notify = true) {
+    if (notify) sendSignal({ type: 'hangup' })
+    stopRecording()
+    pcRef.current?.close()
+    pcRef.current = null
+    localStreamRef.current?.getTracks().forEach(t => t.stop())
+    localStreamRef.current = null
+    remoteStreamRef.current = null
+    pendingCandidatesRef.current = []
+    processedRef.current.clear()
+    const el = document.getElementById('mockpad-remote-audio')
+    if (el) { el.srcObject = null; el.remove() }
+    setCallState('idle')
+    setIsMuted(false)
+    clearMySignal()
+  }
+
   useEffect(() => {
     function onAwareness({ added, updated }) {
       ;[...added, ...updated].forEach((clientID) => {
@@ -156,23 +181,6 @@ export function useWebRTC(provider) {
     awareness.on('change', onAwareness)
     return () => awareness.off('change', onAwareness)
   }, [provider])
-
-  function endCall(notify = true) {
-    if (notify) sendSignal({ type: 'hangup' })
-    stopRecording()
-    pcRef.current?.close()
-    pcRef.current = null
-    localStreamRef.current?.getTracks().forEach(t => t.stop())
-    localStreamRef.current = null
-    remoteStreamRef.current = null
-    pendingCandidatesRef.current = []
-    processedRef.current.clear()
-    const el = document.getElementById('mockpad-remote-audio')
-    if (el) { el.srcObject = null; el.remove() }
-    setCallState('idle')
-    setIsMuted(false)
-    clearMySignal()
-  }
 
   function toggleMute() {
     localStreamRef.current?.getAudioTracks().forEach(t => { t.enabled = !t.enabled })
@@ -214,14 +222,6 @@ export function useWebRTC(provider) {
     rec.start(100) // collect data every 100ms for reliability
     recorderRef.current = rec
     setIsRecording(true)
-  }
-
-  function stopRecording() {
-    if (recorderRef.current?.state === 'recording') {
-      recorderRef.current.stop()
-    }
-    recorderRef.current = null
-    setIsRecording(false)
   }
 
   return { callState, isMuted, isRecording, startCall, endCall, toggleMute, startRecording, stopRecording }

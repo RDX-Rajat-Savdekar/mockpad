@@ -1,0 +1,105 @@
+const { test, beforeEach, afterEach } = require('node:test')
+const assert = require('node:assert')
+const { fork } = require('child_process')
+const { once } = require('events')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const WebSocket = require('ws')
+const Y = require('yjs')
+const { WebsocketProvider } = require('y-websocket')
+
+const PORT = 12346
+const BASE = `http://localhost:${PORT}`
+const admin = { headers: { 'x-passkey': 'asdf' } }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+let cwd
+let server
+
+async function startServer() {
+  server = fork(path.join(__dirname, '../index.js'), {
+    cwd, silent: true, env: { ...process.env, PORT, ADMIN_PASSKEY: 'asdf' },
+  })
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(`${BASE}/health`); return } catch { await wait(100) }
+  }
+  throw new Error('server did not start')
+}
+
+async function stopServer() {
+  const exited = once(server, 'exit')
+  server.kill()
+  await exited
+}
+
+function join(room) {
+  return new Promise((resolve) => {
+    const doc = new Y.Doc()
+    const provider = new WebsocketProvider(`ws://localhost:${PORT}`, room, doc, {
+      WebSocketPolyfill: WebSocket, disableBc: true,
+    })
+    provider.on('sync', (synced) => synced && resolve({ doc, provider }))
+  })
+}
+
+// Room.jsx writes roles as soon as it syncs, then the user types.
+async function writeLikeTheApp(room) {
+  const { doc, provider } = await join(room)
+  doc.getMap('shared').set('roles', { a: 'interviewer' })
+  doc.getText('monaco').insert(0, 'def solve(): pass')
+  await wait(200)
+  provider.destroy()
+  doc.destroy()
+  await wait(200)
+}
+
+async function assertRestored(room) {
+  const { doc, provider } = await join(room)
+  // Checked at the moment of sync: the client assigns default roles right then.
+  assert.deepStrictEqual(doc.getMap('shared').get('roles'), { a: 'interviewer' })
+  assert.strictEqual(doc.getText('monaco').toString(), 'def solve(): pass')
+  provider.destroy()
+  doc.destroy()
+}
+
+beforeEach(async () => {
+  cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mockpad-test-'))
+  await startServer()
+})
+afterEach(stopServer)
+
+test('a room is intact after everyone leaves and one person returns', async () => {
+  await writeLikeTheApp('rejoin')
+  await assertRestored('rejoin')
+})
+
+test('a room is intact after a server restart', async () => {
+  await writeLikeTheApp('restart')
+  await stopServer()
+  await startServer()
+  await assertRestored('restart')
+})
+
+test('telemetry aggregates allowed events, ignores others, and survives a restart', async () => {
+  const send = (body) => fetch(`${BASE}/telemetry`, { method: 'POST', body })
+  assert.strictEqual((await send('not json')).status, 400)
+  assert.strictEqual((await send(JSON.stringify({
+    events: [
+      { type: 'count', name: 'run_ok' },
+      { type: 'count', name: 'made_up' },
+      { type: 'timing', name: 'run_python', ms: 300 },
+      { type: 'timing', name: 'run_python', ms: 'slow' },
+      { type: 'error', name: 'TypeError', where: 'Room.js:1:2' },
+    ],
+  }))).status, 204)
+  assert.strictEqual((await fetch(`${BASE}/api/admin/telemetry`)).status, 401)
+
+  await stopServer()
+  await startServer()
+  const { days, errors } = await (await fetch(`${BASE}/api/admin/telemetry`, admin)).json()
+  const now = days.at(-1)
+  assert.strictEqual(now.counts.run_ok, 1)
+  assert.strictEqual(now.counts.made_up, undefined)
+  assert.deepStrictEqual(now.timings.run_python, { n: 1, p50: 300, p95: 300, max: 300 })
+  assert.strictEqual(errors[0].name, 'TypeError')
+})

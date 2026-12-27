@@ -1,9 +1,9 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { MonacoBinding } from 'y-monaco'
-
-const WS_SERVER = import.meta.env.VITE_WS_SERVER ?? 'ws://localhost:1234'
+import { WS_SERVER } from '../utils/server'
+import { trackCount, trackTiming } from '../utils/telemetry'
 
 class CustomWebSocket extends WebSocket {
   constructor(url, protocols) {
@@ -49,36 +49,43 @@ export function useYjs(roomId, editor, username, color, userId) {
   const [conn, setConn] = useState(null) // { doc, provider }
   const [synced, setSynced] = useState(false)
   const [status, setStatus] = useState('connecting')
-  const editorRef = useRef(editor)
-  editorRef.current = editor
 
   // Create / recreate the Yjs connection whenever the room changes
   useEffect(() => {
     if (!roomId) return undefined
 
+    const startedAt = performance.now()
+    let firstSync = true
     const doc = new Y.Doc()
     const provider = new WebsocketProvider(WS_SERVER, roomId, doc, {
       WebSocketPolyfill: CustomWebSocket
     })
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the connection is an external resource owned by this effect
     setConn({ doc, provider })
 
     const onTerminated = () => {
       provider.shouldConnect = false
-      try { provider.disconnect() } catch {}
+      try { provider.disconnect() } catch { /* ignore */ }
     }
     window.addEventListener('mockpad-room-terminated', onTerminated)
-    setSynced(false)
-    setStatus('connecting')
 
     const onStatus = ({ status: next }) => setStatus(next)
-    const onSync = (isSynced) => setSynced(!!isSynced)
+    const onSync = (isSynced) => {
+      if (isSynced && firstSync) {
+        firstSync = false
+        trackTiming('room_sync', performance.now() - startedAt)
+      }
+      setSynced(!!isSynced)
+    }
 
     provider.on('status', onStatus)
     provider.on('sync', onSync)
     if (provider.synced) setSynced(true)
 
     const stuckTimer = setTimeout(() => {
-      if (!provider.synced) setStatus('disconnected')
+      if (provider.synced) return
+      trackCount('room_sync_timeout')
+      setStatus('disconnected')
     }, 8000)
 
     // Stop reconnect storms when the tab is closing / backgrounded for good
