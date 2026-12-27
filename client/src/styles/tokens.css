@@ -1,0 +1,39 @@
+/* Values come from the room's toolbars, panels and buttons (pages/Room.jsx). */
+:root {
+  --surface: #1e1e1e;
+  --surface-raised: #252525;
+  --surface-bar: #2d2d2d;
+  --surface-hover: #363636;
+  --border-subtle: #3a3a3a;
+  --border: #444;
+  --border-control: #555;
+
+  --text: #d4d4d4;
+  --text-strong: #e0e0e0;
+  /* The room also uses #888 and #666, which fall below 4.5:1 on these surfaces. */
+  --text-muted: #999;
+
+  --select: #569cd6;
+  --select-text: #7ab3f5;
+  --run: #0e7a0e;
+  --run-active: #0a5a0a;
+  --run-text: #fff;
+  --error: #ff7a7a;
+  --role-interviewer: #7ab3f5;
+  --role-interviewee: #f57a7a;
+
+  /* The code editor's stack, so the page and the code share one face. */
+  --font: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 14px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --bar-height: 40px;
+  --radius: 4px;
+}
