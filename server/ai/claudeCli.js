@@ -30,6 +30,13 @@ function toPrompt(messages) {
   return `Earlier in this conversation:\n${lines}\n\nNow answer this message:\n${last}`
 }
 
+// Claude Code attaches the file behind any "@path" in a prompt, even with no tools, so
+// text from the room could read this computer's files. A look-alike goes in instead,
+// and is turned back in the reply because Python decorators need the real character.
+const hideAt = (text) => text.replaceAll('@', '\uFF20')
+const AT_NOTE = '\n- The character \uFF20 in the message stands for an ordinary at sign. Treat it as one, copy it as it is, and never mention it.'
+const showAt = (text) => text.replaceAll('\uFF20', '@')
+
 function createClaudeCli(env) {
   if (env.NODE_ENV === 'production') return { off: 'claude-cli is for local use and never runs in production' }
   const command = env.CLAUDE_CLI_PATH || 'claude'
@@ -44,7 +51,7 @@ function createClaudeCli(env) {
       // needs, so it never sees this server's secrets.
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mockpad-ai-'))
       const { PATH, HOME, USER, TMPDIR } = env
-      const child = spawn(command, args(model, instructions), {
+      const child = spawn(command, args(model, instructions + AT_NOTE), {
         cwd, env: { PATH, HOME, USER, TMPDIR }, stdio: ['pipe', 'pipe', 'ignore'],
       })
       const closed = new Promise((resolve) => {
@@ -57,7 +64,7 @@ function createClaudeCli(env) {
       }
       signal.addEventListener('abort', stop, { once: true })
       child.stdin.on('error', () => {}) // it exited before reading
-      child.stdin.end(toPrompt(messages))
+      child.stdin.end(hideAt(toPrompt(messages)))
 
       try {
         for await (const line of readline.createInterface({ input: child.stdout })) {
@@ -65,7 +72,7 @@ function createClaudeCli(env) {
           try { message = JSON.parse(line) } catch { continue }
           const { event } = message
           if (message.type === 'stream_event' && event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            yield event.delta.text
+            yield showAt(event.delta.text)
           }
           if (message.type === 'result') {
             if (message.is_error) throw new AiError('Claude could not answer. Check that the claude command is signed in.')

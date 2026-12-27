@@ -278,6 +278,19 @@ test('the claude command runs without tools, connectors, settings or secrets', a
   assert.deepEqual(await (await call('/ai/status', null, { 'X-Forwarded-For': '1.2.3.4' })).json(), { available: false })
 })
 
+test('an @path from the room never reaches the claude command, which would attach the file', async () => {
+  const command = fakeClaude('claude-at', `
+    let input = ''
+    process.stdin.on('data', (d) => { input += d }).on('end', () => {
+      const text = JSON.stringify({ sawAt: input.includes('@') }) + input.match(/.dataclass/)[0]
+      console.log(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } }))
+      console.log(JSON.stringify({ type: 'result', is_error: false, stop_reason: 'end_turn' }))
+    })`)
+  const { ask } = await start({ env: { AI_PROVIDER: 'claude-cli', CLAUDE_CLI_PATH: command, PATH: process.env.PATH } })
+  const { text } = await ask({ question: 'see @/etc/hosts', files: { 'a.py': '@dataclass' }, history: [{ role: 'user', content: '@~/.ssh/config' }] })
+  assert.equal(text, '{"sawAt":false}@dataclass')
+})
+
 test('a claude command that is missing or fails gives an error, not a hang', async () => {
   for (const command of ['/nowhere/claude', fakeClaude('claude-bad', 'process.exit(1)')]) {
     const { ask } = await start({ env: { AI_PROVIDER: 'claude-cli', CLAUDE_CLI_PATH: command } })
