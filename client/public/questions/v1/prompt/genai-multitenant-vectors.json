@@ -1,0 +1,1 @@
+{"id":"genai-multitenant-vectors","title":"Multi-tenant vector retrieval","type":"genai","difficulty":"unknown","prompt":"What design patterns would you use to support high-throughput, multi-tenant vector retrieval with strict tenant data isolation?","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -23,13 +23,15 @@ function injectCursorStyles(awareness, doc) {
     const rules = []
     awareness.getStates().forEach((state, clientID) => {
       if (clientID === doc.clientID) return
-      const color = state.user?.color ?? '#888'
-      const name = state.user?.name ?? 'Anonymous'
+      // Another browser sent these, so neither may be able to end the rule it is put in.
+      const sent = String(state.user?.color)
+      const color = /^#[0-9a-f]{6}$/i.test(sent) ? sent : '#888888'
+      const name = String(state.user?.name ?? 'Anonymous')
       rules.push(`.yRemoteSelection-${clientID} { background-color: ${color}40; }`)
       rules.push(`.yRemoteSelectionHead-${clientID} { position: absolute; border-left: 2px solid ${color}; height: 100%; box-sizing: border-box; }`)
       // Use only first name — color already identifies the user
-      const shortName = name.split(' ')[0]
-      rules.push(`.yRemoteSelectionHead-${clientID}::after { content: '${shortName}'; position: absolute; top: -18px; left: -1px; background: ${color}; color: #000; font-size: 11px; font-family: monospace; padding: 1px 5px; border-radius: 3px; white-space: nowrap; pointer-events: none; }`)
+      const shortName = CSS.escape(name.split(' ')[0])
+      rules.push(`.yRemoteSelectionHead-${clientID}::after { content: '${shortName}'; position: absolute; top: -18px; left: -1px; background: ${color}; color: #000; font-size: 11px; font-family: var(--font); padding: 1px 5px; border-radius: 3px; white-space: nowrap; pointer-events: none; }`)
     })
     let el = document.getElementById('yjs-cursor-styles')
     if (!el) {
@@ -48,6 +50,7 @@ function injectCursorStyles(awareness, doc) {
 export function useYjs(roomId, editor, username, color, userId) {
   const [conn, setConn] = useState(null) // { doc, provider }
   const [synced, setSynced] = useState(false)
+  const [joined, setJoined] = useState(false) // stays true through a dropped connection
   const [status, setStatus] = useState('connecting')
 
   // Create / recreate the Yjs connection whenever the room changes
@@ -76,11 +79,12 @@ export function useYjs(roomId, editor, username, color, userId) {
         trackTiming('room_sync', performance.now() - startedAt)
       }
       setSynced(!!isSynced)
+      if (isSynced) setJoined(true)
     }
 
     provider.on('status', onStatus)
     provider.on('sync', onSync)
-    if (provider.synced) setSynced(true)
+    if (provider.synced) onSync(true)
 
     const stuckTimer = setTimeout(() => {
       if (provider.synced) return
@@ -109,6 +113,7 @@ export function useYjs(roomId, editor, username, color, userId) {
       doc.destroy()
       setConn(null)
       setSynced(false)
+      setJoined(false)
       setStatus('connecting')
     }
   }, [roomId])
@@ -142,6 +147,7 @@ export function useYjs(roomId, editor, username, color, userId) {
     awareness: conn?.provider.awareness ?? null,
     yText: conn ? conn.doc.getText('monaco') : null,
     synced,
+    joined,
     status,
     wsServer: WS_SERVER,
   }

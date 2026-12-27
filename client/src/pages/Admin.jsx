@@ -1,3 +1,4 @@
+import ConfirmDialog from '../components/ConfirmDialog'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import TelemetryPanel from '../components/TelemetryPanel'
@@ -7,6 +8,8 @@ export default function Admin() {
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [closing, setClosing] = useState(null) // room ID waiting for confirmation
+  const [closeError, setCloseError] = useState(null)
   const [terminating, setTerminating] = useState(null)
   const [passkey, setPasskey] = useState(() => sessionStorage.getItem('mockpad-admin-passkey') || '')
   const [loginError, setLoginError] = useState(null)
@@ -46,7 +49,8 @@ export default function Admin() {
   }, [passkey])
 
   const handleEndRoom = async (roomId) => {
-    if (!window.confirm(`Force close room "${roomId}"? All connections will be dropped.`)) return
+    setClosing(null)
+    setCloseError(null)
     setTerminating(roomId)
     try {
       const res = await fetch(`${API_BASE}/end-room`, {
@@ -57,7 +61,7 @@ export default function Admin() {
       if (!res.ok) throw new Error('Failed to close room')
       fetchStats()
     } catch (err) {
-      alert(err.message)
+      setCloseError(err.message)
     } finally {
       setTerminating(null)
     }
@@ -78,7 +82,7 @@ export default function Admin() {
           <p style={styles.loginSub}>Enter your administrative passkey to unlock the control node.</p>
           
           {loginError && (
-            <div style={{ color: '#EF4444', fontSize: '12px', marginBottom: '14px', fontFamily: 'monospace', fontWeight: 'bold' }}>
+            <div style={{ color: '#EF4444', fontSize: '12px', marginBottom: '14px', fontFamily: 'var(--font)', fontWeight: 'bold' }}>
               ⚠ {loginError}
             </div>
           )}
@@ -137,6 +141,18 @@ export default function Admin() {
         <div style={styles.errorBanner}>
           ⚠ Connection Offline: {error}. Retrying connection...
         </div>
+      )}
+
+      {closeError && <div role="alert" style={styles.errorBanner}>⚠ {closeError}. Try again.</div>}
+
+      {closing && (
+        <ConfirmDialog
+          title="Close this room?"
+          message={`Everyone in ${closing} is disconnected and its contents are deleted.`}
+          confirmLabel="Close room"
+          onConfirm={() => handleEndRoom(closing)}
+          onCancel={() => setClosing(null)}
+        />
       )}
 
       {/* Metric Grid */}
@@ -230,7 +246,7 @@ export default function Admin() {
                     </td>
                     <td style={styles.tdAction}>
                       <button
-                        onClick={() => handleEndRoom(room.roomId)}
+                        onClick={() => setClosing(room.roomId)}
                         disabled={terminating === room.roomId}
                         style={styles.terminateBtn}
                       >
@@ -279,7 +295,7 @@ const styles = {
   },
   loadingText: {
     fontSize: '14px',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   header: {
     marginBottom: '32px',
@@ -328,7 +344,7 @@ const styles = {
     borderRadius: '8px',
     marginBottom: '24px',
     fontSize: '13px',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   grid: {
     display: 'grid',
@@ -472,7 +488,7 @@ const styles = {
     color: '#3B82F6',
     textDecoration: 'none',
     fontWeight: '600',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   connCount: (count) => ({
     background: count > 0 ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.05)',

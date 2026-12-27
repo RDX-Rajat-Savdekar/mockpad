@@ -1,0 +1,1 @@
+{"id":"goog-trie-wildcard","title":"Trie prefix plus wildcard plus URL route","type":"dsa","difficulty":"unknown","prompt":"Trie supporting prefix search, wildcard, and URL routing. WhatsApp fragment in Google notes.","examples":[],"hasGuide":false,"hasFollowUps":false}

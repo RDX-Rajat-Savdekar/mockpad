@@ -1,0 +1,1 @@
+{"id":"amz-music-player","title":"Music player API","type":"lld","difficulty":"unknown","prompt":"Add music, remove first song, remove a specific song, shuffle playlist. Follow-up: delete all songs except songs by a specific artist.","examples":[],"hasGuide":false,"hasFollowUps":true}

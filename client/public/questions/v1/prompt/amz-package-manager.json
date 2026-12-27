@@ -1,0 +1,1 @@
+{"id":"amz-package-manager","title":"Package management system","type":"lld","difficulty":"unknown","prompt":"Respect dependency ordering before installation.","examples":[],"hasGuide":false,"hasFollowUps":false}

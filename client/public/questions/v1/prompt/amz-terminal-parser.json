@@ -1,0 +1,1 @@
+{"id":"amz-terminal-parser","title":"Terminal command parser","type":"lld","difficulty":"unknown","prompt":"Nested commands, flags, optional and required arguments. Parser should validate syntax.","examples":[],"hasGuide":false,"hasFollowUps":false}

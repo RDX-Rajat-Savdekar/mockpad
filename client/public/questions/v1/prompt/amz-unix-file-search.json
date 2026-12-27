@@ -1,0 +1,1 @@
+{"id":"amz-unix-file-search","title":"Unix file search / Linux find","type":"lld","difficulty":"unknown","prompt":"Design a Unix file search API. Search by name, extension, size, directory, custom filters. Follow-ups: add filters without changing old code; AND/OR; recursive traversal.","examples":[],"hasGuide":false,"hasFollowUps":true}

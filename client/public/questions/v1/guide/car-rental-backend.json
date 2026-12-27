@@ -1,0 +1,1 @@
+{"approach":"Availability is an overlap query on reservations, not a mutable Car.status. Reserve with a conditional write / lock on (car_id, date range). Payments are a separate service — use an idempotency key and outbox events after commit. Cache search keys by city+capacity+date bucket.","pitfalls":[]}

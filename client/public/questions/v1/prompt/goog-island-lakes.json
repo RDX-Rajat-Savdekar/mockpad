@@ -1,0 +1,1 @@
+{"id":"goog-island-lakes","title":"Island lakes and bounding box","type":"dsa","difficulty":"unknown","prompt":"If an island has a water body completely surrounded by land then it is a lake. There are multiple lakes on the islands. The islands will always be square. Find the island bounding box (minimum x and y).","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"id":"amz-word-synonym","title":"Word synonym system","type":"lld","difficulty":"unknown","prompt":"Given synonym pairs and two sentences, determine if corresponding words are synonyms.","examples":[],"hasGuide":false,"hasFollowUps":false}

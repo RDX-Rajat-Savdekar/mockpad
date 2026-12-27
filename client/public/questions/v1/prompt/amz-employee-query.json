@@ -1,0 +1,1 @@
+{"id":"amz-employee-query","title":"Employee query system","type":"lld","difficulty":"unknown","prompt":"Employees have name, org, experience, isManager. Return employees matching AND/OR queries. Priority supported. Distinct from the Spring employee-lookup app.","examples":[],"hasGuide":false,"hasFollowUps":false}

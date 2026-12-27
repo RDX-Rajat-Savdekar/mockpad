@@ -1,0 +1,1 @@
+{"approach":"E. on-failure restarts only after a non-zero exit. always restarts regardless of the exit code.","pitfalls":[]}

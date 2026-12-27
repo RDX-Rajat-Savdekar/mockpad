@@ -1,0 +1,1 @@
+{"id":"amz-car-park-analytics","title":"Car park ticket analytics","type":"lld","difficulty":"unknown","prompt":"Given (entry_time, exit_time), return the number of cars in the lot at each time.","examples":[],"hasGuide":false,"hasFollowUps":false}

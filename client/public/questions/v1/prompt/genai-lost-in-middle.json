@@ -1,0 +1,1 @@
+{"id":"genai-lost-in-middle","title":"Lost in the middle","type":"genai","difficulty":"unknown","prompt":"How do you mitigate the lost in the middle problem in context window management when passing retrieved documents to an LLM?","examples":[],"hasGuide":false,"hasFollowUps":false}
