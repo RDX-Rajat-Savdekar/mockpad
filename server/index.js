@@ -1,9 +1,12 @@
 const http = require('http')
+const path = require('path')
 const { WebSocketServer } = require('ws')
 const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocket/bin/utils')
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
 const { createTelemetry } = require('./telemetry')
+const { createAi } = require('./ai')
+const { createVoice, VOICE_PATH } = require('./voice')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
 const INACTIVITY_TTL = 5 * 60 * 1000       // empty room → delete after 5 min
@@ -16,9 +19,13 @@ const HEAP_WARN_MB = 120                   // Aggressive memory cleanup warning 
 const HEAP_CHECK_MS = 30 * 1000
 const SWEEP_MS = 60 * 1000
 const MAX_TELEMETRY_BYTES = 16 * 1024
+const MAX_ENDED_ROOMS = 2000
+const REJOIN_BLOCK_MS = Number(process.env.REJOIN_BLOCK_MS) || 15 * 1000 // nobody can reopen a room this soon
 
 const ldb = new LeveldbPersistence('./storage')
-const telemetry = createTelemetry(process.env.TELEMETRY_DIR || './telemetry-data')
+const DATA_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
+const telemetry = createTelemetry(DATA_DIR)
+const voice = createVoice({ dataDir: DATA_DIR })
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -28,6 +35,13 @@ const hardTimers = new Map()
 const compactTimers = new Map()
 const roomCreatedAt = new Map()
 const terminatedRooms = new Set()
+const endedRooms = new Map() // roomName -> when it was ended, oldest first
+
+const ai = createAi({
+  env: process.env,
+  isRoomOpen: (roomName) => Boolean(roomConnections.get(roomName)?.size),
+  usageFile: path.join(DATA_DIR, 'ai-usage.json'),
+})
 
 function totalConnections() {
   let n = 0
@@ -47,9 +61,24 @@ function scheduleCompact(docName) {
   compactTimers.set(docName, timer)
 }
 
-async function deleteRoom(roomName, reason) {
+// Someone who was in a room before it ended still holds its contents, and would put them
+// back by reconnecting. `joinedMsAgo` is how long ago they joined, by their own clock.
+function wasInEndedRoom(roomName, joinedMsAgo) {
+  return Date.now() - Number(joinedMsAgo || NaN) < endedRooms.get(roomName)
+}
+
+function rememberEnded(roomName) {
+  endedRooms.delete(roomName)
+  endedRooms.set(roomName, Date.now())
+  if (endedRooms.size > MAX_ENDED_ROOMS) endedRooms.delete(endedRooms.keys().next().value)
+}
+
+// `ended` means on purpose or out of time, not just left empty: coming back to a room that
+// was only left empty may restore it.
+async function deleteRoom(roomName, reason, { ended = false } = {}) {
+  if (ended) rememberEnded(roomName)
   terminatedRooms.add(roomName)
-  setTimeout(() => terminatedRooms.delete(roomName), 15000)
+  setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
 
   clearTimeout(inactivityTimers.get(roomName))
   clearTimeout(hardTimers.get(roomName))
@@ -58,6 +87,7 @@ async function deleteRoom(roomName, reason) {
   hardTimers.delete(roomName)
   compactTimers.delete(roomName)
   roomCreatedAt.delete(roomName)
+  ai.forgetRoom(roomName)
 
   // Remove from tracking first so ws 'close' handlers don't re-arm inactivity timers
   const conns = roomConnections.get(roomName)
@@ -65,7 +95,7 @@ async function deleteRoom(roomName, reason) {
 
   if (conns) {
     for (const ws of [...conns]) {
-      try { ws.close(1000, 'room deleted') } catch { /* ignore */ }
+      try { ws.close(4000, 'room terminated') } catch { /* ignore */ }
     }
   }
 
@@ -89,7 +119,7 @@ async function deleteRoom(roomName, reason) {
 function startHardTimer(roomName) {
   if (hardTimers.has(roomName)) return
   if (!roomCreatedAt.has(roomName)) roomCreatedAt.set(roomName, Date.now())
-  const timer = setTimeout(() => deleteRoom(roomName, 'hard TTL'), HARD_TTL)
+  const timer = setTimeout(() => deleteRoom(roomName, 'hard TTL', { ended: true }), HARD_TTL)
   hardTimers.set(roomName, timer)
 }
 
@@ -169,6 +199,8 @@ const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-passkey')
 
+  if (ai.handle(req, res)) return
+
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
 
   if (req.method === 'GET' && (req.url === '/' || req.url === '/health')) {
@@ -246,7 +278,7 @@ const server = http.createServer((req, res) => {
       try {
         const { roomId } = JSON.parse(body)
         if (!roomId) { res.writeHead(400); res.end('Missing roomId'); return }
-        await deleteRoom(roomId, 'manual end-room')
+        await deleteRoom(roomId, 'manual end-room', { ended: true })
         res.writeHead(200); res.end('ok')
       } catch (e) {
         res.writeHead(500); res.end('error')
@@ -265,15 +297,24 @@ const wss = new WebSocketServer({
 })
 
 wss.on('connection', (ws, req) => {
+  // Cannot be a room: the slash in a room name arrives as %2F.
+  if (req.url === VOICE_PATH) {
+    voice.connect(ws, req)
+    return
+  }
+
   let roomName
+  let joinedMsAgo
   try {
-    roomName = decodeURIComponent((req.url || '/').slice(1).split('?')[0] || 'default')
+    const [path, query] = (req.url || '/').slice(1).split('?')
+    roomName = decodeURIComponent(path || 'default')
+    joinedMsAgo = new URLSearchParams(query).get('joinedMsAgo')
   } catch {
     ws.close(1008, 'invalid room name')
     return
   }
 
-  if (terminatedRooms.has(roomName)) {
+  if (terminatedRooms.has(roomName) || wasInEndedRoom(roomName, joinedMsAgo)) {
     ws.close(4000, 'room terminated')
     return
   }
@@ -341,7 +382,7 @@ setInterval(() => {
       if (!inactivityTimers.has(name)) onRoomEmpty(name)
     }
     if (now - created >= HARD_TTL) {
-      deleteRoom(name, 'sweep hard TTL')
+      deleteRoom(name, 'sweep hard TTL', { ended: true })
     }
   }
 }, SWEEP_MS)

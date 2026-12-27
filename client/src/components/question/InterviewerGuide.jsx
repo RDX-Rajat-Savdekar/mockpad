@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { GUIDES, QUESTION_TYPES, ROOM_TYPE_GUIDES } from '../../data/interviewGuides'
+import { GUIDES } from '../../data/interviewGuides'
+import { guideFor } from '../../data/rounds'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useRevealedFollowUps, useSharedValue } from '../../hooks/useSharedValue'
+import { asNumber, timerElapsed } from '../../utils/timer'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
@@ -9,23 +11,19 @@ import PlainText from './PlainText'
 // may be written to it. Revealing a follow-up shares only its position in the list.
 export default function InterviewerGuide({ sharedMap, interviewType }) {
   const questionId = useSharedValue(sharedMap, 'questionId')
+  const startedAs = useSharedValue(sharedMap, 'round')
   const { data: question, failed, retry } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
 
   if (questionId && !question) return <div style={styles.body}><LoadState failed={failed} retry={retry} what="the guide" /></div>
 
-  const guideId = QUESTION_TYPES[question?.type]?.guide ?? ROOM_TYPE_GUIDES[interviewType] ?? 'discussion'
+  const guideId = guideFor({ questionType: question?.type, startedAs, interviewType })
   return (
     <div key={questionId} style={styles.body} tabIndex={0} role="region" aria-label="Interviewer guide">
+      <div style={styles.muted}>Only you see this</div>
       <PhaseGuide key={guideId} guide={GUIDES[guideId]} sharedMap={sharedMap} />
       {question && <QuestionNotes question={question} sharedMap={sharedMap} />}
     </div>
   )
-}
-
-function elapsedMs(sharedMap) {
-  const startedAt = sharedMap.get('timerStartedAt')
-  const running = sharedMap.get('timerRunning') && startedAt
-  return (sharedMap.get('timerElapsed') ?? 0) + (running ? Math.max(0, Date.now() - startedAt) : 0)
 }
 
 function formatClock(ms) {
@@ -34,18 +32,18 @@ function formatClock(ms) {
 }
 
 function PhaseGuide({ guide, sharedMap }) {
-  const [elapsed, setElapsed] = useState(() => elapsedMs(sharedMap))
+  const [elapsed, setElapsed] = useState(() => timerElapsed(sharedMap))
   const [picked, setPicked] = useState(null) // phase the interviewer moved to by hand
 
   useEffect(() => {
-    const id = setInterval(() => setElapsed(elapsedMs(sharedMap)), 500)
+    const id = setInterval(() => setElapsed(timerElapsed(sharedMap)), 500)
     return () => clearInterval(id)
   }, [sharedMap])
 
   const { phases } = guide
   const last = phases.length - 1
   // Stretch the phases to fit a round of a different length.
-  const duration = useSharedValue(sharedMap, 'timerDuration')
+  const duration = asNumber(useSharedValue(sharedMap, 'timerDuration'), null)
   const minute = duration ? duration / phases[last].end : 60_000
   const timed = phases.findIndex((phase) => elapsed < phase.end * minute)
   const current = timed === -1 ? last : timed
@@ -102,15 +100,20 @@ function NextHint({ hints, label }) {
 function QuestionNotes({ question, sharedMap }) {
   const guide = useQuestionFile(question.hasGuide ? `guide/${question.id}` : null)
   const followUps = useQuestionFile(question.hasFollowUps ? `followups/${question.id}` : null)
-  const { approach, code, complexity, pitfalls = [] } = guide.data ?? {}
+  const { approach, code, complexity, lookFor = [], pitfalls = [] } = guide.data ?? {}
 
   return (
     <>
-      <div style={styles.divider}>Notes for this question</div>
+      <div style={styles.divider}>Notes for this question{question.source && `, written by ${question.source}`}</div>
       {!question.hasGuide && (
         <div style={styles.muted}>QBank has no answer notes for this question, so there is only the general guidance above.</div>
       )}
       {question.hasGuide && !guide.data && <LoadState failed={guide.failed} retry={guide.retry} what="the notes" />}
+      {lookFor.length > 0 && (
+        <Section title={`What to look for (${lookFor.length})`}>
+          <ul style={styles.watch}>{lookFor.map((item) => <li key={item}>{item}</li>)}</ul>
+        </Section>
+      )}
       {(approach || code) && (
         <Section title="Solution">
           {approach && <div style={styles.text}><PlainText text={approach} /></div>}

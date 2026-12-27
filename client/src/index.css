@@ -118,12 +118,3 @@ body {
 
 /* Form controls do not inherit the page's typeface by default. */
 button, input, select, textarea { font-family: inherit; }
-
-/* ── Room actions: keep every button whole and reachable on narrow windows ── */
-.room-actions { flex-wrap: wrap; }
-.room-actions button { flex-shrink: 0; white-space: nowrap; }
-@media (max-width: 1000px) {
-  /* !important because the room's own styles are inline */
-  .room-actions { gap: 5px !important; }
-  .room-actions button { min-width: 0 !important; padding-inline: 7px !important; }
-}

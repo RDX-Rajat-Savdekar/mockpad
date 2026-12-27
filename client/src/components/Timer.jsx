@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-
-// sharedMap keys: timerRunning, timerStartedAt, timerElapsed, timerDuration
-// timerDuration = null  → stopwatch (count up)
-// timerDuration = ms    → countdown
+import { pauseTimer, resetTimer, setTimerDuration, startTimer, timerDuration, timerElapsed } from '../utils/timer'
+import Icon from './room/Icon'
+import '../styles/timer.css'
 
 const PRESETS = [
   { label: '30m', ms: 30 * 60 * 1000 },
@@ -15,10 +14,10 @@ const RING_R = 10
 const RING_CIRC = 2 * Math.PI * RING_R  // ≈ 62.83
 
 function ringColor(ratio, isCountdown) {
-  if (!isCountdown) return '#569cd6'       // SW → blue
-  if (ratio > 0.5)  return '#5a9a5a'       // >50% left → green
-  if (ratio > 0.25) return '#d4a44a'       // 25–50% → amber
-  return '#cc4444'                          // <25% → red
+  if (!isCountdown) return 'var(--select-text)' // stopwatch → blue
+  if (ratio > 0.5)  return 'var(--ok-text)' // >50% left → green
+  if (ratio > 0.25) return 'var(--amber)' // 25–50% → amber
+  return 'var(--error)' // <25% → red
 }
 
 export default function Timer({ sharedMap }) {
@@ -32,14 +31,6 @@ export default function Timer({ sharedMap }) {
   const inputRef = useRef(null)
   // key bumped when expired so the CSS animation re-triggers on each expiry
   const [expiredKey, setExpiredKey] = useState(0)
-
-  function getElapsed() {
-    const isRunning = sharedMap.get('timerRunning')
-    const startedAt = sharedMap.get('timerStartedAt')
-    const elapsed   = sharedMap.get('timerElapsed') ?? 0
-    if (isRunning && startedAt) return elapsed + (Date.now() - startedAt)
-    return elapsed
-  }
 
   function formatMs(ms) {
     const totalSec = Math.floor(Math.max(0, ms) / 1000)
@@ -61,8 +52,8 @@ export default function Timer({ sharedMap }) {
   // Local tick every 500ms
   useEffect(() => {
     const id = setInterval(() => {
-      const elapsed = getElapsed()
-      const dur = sharedMap.get('timerDuration') ?? null
+      const elapsed = timerElapsed(sharedMap)
+      const dur = timerDuration(sharedMap)
       setDisplay(computeDisplay(elapsed, dur))
       setRatio(computeRatio(elapsed, dur))
 
@@ -82,9 +73,9 @@ export default function Timer({ sharedMap }) {
   // Observe remote changes
   useEffect(() => {
     function onMapChange() {
-      const isRunning = sharedMap.get('timerRunning') ?? false
-      const dur       = sharedMap.get('timerDuration') ?? null
-      const elapsed   = getElapsed()
+      const isRunning = Boolean(sharedMap.get('timerRunning'))
+      const dur       = timerDuration(sharedMap)
+      const elapsed   = timerElapsed(sharedMap)
       setRunning(isRunning)
       setDuration(dur)
       setDisplay(computeDisplay(elapsed, dur))
@@ -95,27 +86,12 @@ export default function Timer({ sharedMap }) {
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 
-  function handleStart() {
-    sharedMap.set('timerRunning', true)
-    sharedMap.set('timerStartedAt', Date.now())
-  }
-  function handleStop() {
-    const elapsed = getElapsed()
-    sharedMap.set('timerRunning', false)
-    sharedMap.set('timerElapsed', elapsed)
-    sharedMap.set('timerStartedAt', null)
-  }
   function handleReset() {
-    sharedMap.set('timerRunning', false)
-    sharedMap.set('timerStartedAt', null)
-    sharedMap.set('timerElapsed', 0)
+    resetTimer(sharedMap)
     setExpired(false)
   }
-  function handlePreset(ms) {
-    sharedMap.set('timerDuration', ms)
-    sharedMap.set('timerRunning', false)
-    sharedMap.set('timerStartedAt', null)
-    sharedMap.set('timerElapsed', 0)
+  function handleDuration(ms) {
+    setTimerDuration(sharedMap, ms)
     setExpired(false)
   }
   function handleDigitClick() {
@@ -144,24 +120,12 @@ export default function Timer({ sharedMap }) {
     setEditing(false)
     const ms = parseInput(editVal)
     if (ms == null) return  // invalid — just close, keep current state
-    sharedMap.set('timerDuration', ms)
-    sharedMap.set('timerRunning', false)
-    sharedMap.set('timerStartedAt', null)
-    sharedMap.set('timerElapsed', 0)
-    setExpired(false)
+    handleDuration(ms)
   }
 
   function handleEditKey(e) {
     if (e.key === 'Enter') commitEdit()
     if (e.key === 'Escape') setEditing(false)
-  }
-
-  function handleStopwatch() {
-    sharedMap.set('timerDuration', null)
-    sharedMap.set('timerRunning', false)
-    sharedMap.set('timerStartedAt', null)
-    sharedMap.set('timerElapsed', 0)
-    setExpired(false)
   }
 
   const isCountdown = duration != null
@@ -172,32 +136,19 @@ export default function Timer({ sharedMap }) {
   const chars = display.split('')  // ['0','0',':','0','0']
 
   return (
-    <div style={styles.wrapper}>
-
-      {/* Mode presets */}
-      <div style={styles.presets}>
-        <button onClick={handleStopwatch} style={styles.preset(duration === null)}>SW</button>
+    <div className="timer" role="group" aria-label="Timer">
+      <div className="timer-presets">
+        <button onClick={() => handleDuration(null)} aria-pressed={duration === null} title="Count up from zero">Stopwatch</button>
         {PRESETS.map(({ label, ms }) => (
-          <button key={label} onClick={() => handlePreset(ms)} style={styles.preset(duration === ms)}>
+          <button key={label} onClick={() => handleDuration(ms)} aria-pressed={duration === ms} title={`Count down from ${label}`}>
             {label}
           </button>
         ))}
       </div>
 
-      <div style={styles.divider} />
-
-      {/* Ring + digits + controls */}
-      <div style={styles.display}>
-
-        {/* Progress ring */}
-        <svg
-          width="26" height="26"
-          style={{ flexShrink: 0, overflow: 'visible' }}
-          key={expired ? expiredKey : 'ring'}
-        >
-          {/* Track */}
-          <circle cx="13" cy="13" r={RING_R} fill="none" stroke="#2a2a2a" strokeWidth="2" />
-          {/* Progress arc */}
+      <div className="timer-display">
+        <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true" key={expired ? expiredKey : 'ring'}>
+          <circle cx="13" cy="13" r={RING_R} fill="none" stroke="var(--border)" strokeWidth="2" />
           <circle
             cx="13" cy="13" r={RING_R}
             fill="none"
@@ -207,12 +158,10 @@ export default function Timer({ sharedMap }) {
             strokeDashoffset={ringOffset}
             strokeLinecap="round"
             transform="rotate(-90 13 13)"
-            className={expired ? 'ring-expired' : running ? 'ring-running' : ''}
-            style={{ transition: 'stroke-dashoffset 0.5s linear, stroke 0.4s ease' }}
+            className={expired ? 'timer-arc ring-expired' : running ? 'timer-arc ring-running' : 'timer-arc'}
           />
         </svg>
 
-        {/* Animated digits — click to edit (when not running) */}
         {editing ? (
           <input
             ref={inputRef}
@@ -220,125 +169,35 @@ export default function Timer({ sharedMap }) {
             onChange={(e) => setEditVal(e.target.value)}
             onBlur={commitEdit}
             onKeyDown={handleEditKey}
-            placeholder="mm or mm:ss"
-            style={styles.editInput}
+            aria-label="Timer length, in minutes or as minutes:seconds"
+            placeholder="mm:ss"
+            className="timer-input"
           />
         ) : (
-          <span
-            style={{ ...styles.digits, cursor: running ? 'default' : 'text' }}
+          <button
+            className="timer-digits"
+            style={{ color }}
             onClick={handleDigitClick}
-            title={running ? '' : 'Click to set custom time'}
+            disabled={running}
+            aria-label={`${display}${running ? '' : ', set a custom time'}`}
+            title={running ? 'Pause to set a custom time' : 'Set a custom time'}
           >
-            {chars.map((ch, i) =>
-              ch === ':' ? (
-                <span key="colon" style={styles.colon}>:</span>
-              ) : (
-                <span key={i + ch} className="digit-flip" style={{ ...styles.digit, color }}>
-                  {ch}
-                </span>
-              )
-            )}
-          </span>
+            {chars.map((ch, i) => <span key={i + ch} className={ch === ':' ? '' : 'digit-flip'}>{ch}</span>)}
+          </button>
         )}
 
-        {/* Play / Pause */}
         <button
-          onClick={running ? handleStop : handleStart}
-          style={styles.btn}
-          title={running ? 'Pause' : 'Start'}
+          className="timer-control"
+          onClick={() => (running ? pauseTimer(sharedMap) : startTimer(sharedMap))}
+          aria-label={running ? 'Pause timer' : 'Start timer'}
+          title={running ? 'Pause timer' : 'Start timer'}
         >
-          {running ? '⏸' : '▶'}
+          <Icon name={running ? 'pause' : 'play'} size={14} />
         </button>
-
-        {/* Reset */}
-        <button onClick={handleReset} style={{ ...styles.btn, color: '#666' }} title="Reset">
-          ↺
+        <button className="timer-control" onClick={handleReset} aria-label="Reset timer" title="Reset timer">
+          <Icon name="reset" size={14} />
         </button>
       </div>
-
     </div>
   )
-}
-
-const styles = {
-  wrapper: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    flexShrink: 0,
-  },
-  presets: {
-    display: 'flex',
-    gap: '3px',
-  },
-  preset: (active) => ({
-    background: active ? '#2a3d2a' : 'none',
-    border: `1px solid ${active ? '#5a9a5a' : '#444'}`,
-    borderRadius: '4px',
-    color: active ? '#8fd88f' : '#777',
-    fontSize: '11px',
-    padding: '2px 6px',
-    cursor: 'pointer',
-    transition: 'all 0.15s',
-  }),
-  divider: {
-    width: '1px',
-    height: '16px',
-    background: '#3a3a3a',
-    flexShrink: 0,
-  },
-  display: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '5px',
-    background: '#1a1a1a',
-    border: '1px solid #3a3a3a',
-    borderRadius: '8px',
-    padding: '3px 8px 3px 6px',
-  },
-  digits: {
-    display: 'flex',
-    alignItems: 'baseline',
-    fontFamily: 'var(--font)',
-    fontSize: '14px',
-    fontWeight: 'bold',
-    letterSpacing: '0.05em',
-    lineHeight: 1,
-  },
-  digit: {
-    display: 'inline-block',
-    minWidth: '9px',
-    textAlign: 'center',
-    transition: 'color 0.4s',
-  },
-  editInput: {
-    background: 'none',
-    border: 'none',
-    borderBottom: '1px solid #569cd6',
-    color: '#d4d4d4',
-    fontFamily: 'var(--font)',
-    fontSize: '13px',
-    fontWeight: 'bold',
-    width: '58px',
-    outline: 'none',
-    textAlign: 'center',
-    padding: '0 2px',
-  },
-  colon: {
-    color: '#555',
-    margin: '0 1px',
-    fontSize: '14px',
-    fontWeight: 'bold',
-    lineHeight: 1,
-  },
-  btn: {
-    background: 'none',
-    border: 'none',
-    color: '#aaa',
-    cursor: 'pointer',
-    fontSize: '13px',
-    padding: '1px 3px',
-    lineHeight: 1,
-    transition: 'color 0.15s',
-  },
 }
