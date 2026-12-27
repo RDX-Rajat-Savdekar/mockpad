@@ -1,0 +1,1 @@
+{"id":"genai-selfhost-vs-api","title":"Self-hosted LLM versus managed API","type":"genai","difficulty":"unknown","prompt":"What are the operational trade-offs of hosting an open-source LLM on self-managed infrastructure versus using a managed API service (e.g. Amazon Bedrock)?","examples":[],"hasGuide":false,"hasFollowUps":false}

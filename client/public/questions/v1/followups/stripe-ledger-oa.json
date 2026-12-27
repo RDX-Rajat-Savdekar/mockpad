@@ -1,0 +1,1 @@
+["Add a new method (e.g. RTP - instant, 24/7, per-transaction cap)","Handle holidays (is_business_day over a holiday set, not just weekends)","Commands arriving out of order (sort by timestamp, input order for ties)","Scale BALANCE queries (prefix sums per account or Fenwick tree)"]

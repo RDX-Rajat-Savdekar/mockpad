@@ -1,0 +1,1 @@
+{"id":"genai-pii-leakage","title":"Prevent PII and secret leakage","type":"genai","difficulty":"unknown","prompt":"What steps do you take to prevent proprietary code, API credentials, or customer PII from leaking through LLM outputs or API logs?","examples":[],"hasGuide":false,"hasFollowUps":false}

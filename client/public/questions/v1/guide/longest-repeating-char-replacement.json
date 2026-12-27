@@ -1,0 +1,1 @@
+{"approach":"Sliding window. Track max frequency in the window. Shrink while window_len - max_freq > k.","complexity":{"time":"O(n)","space":"O(26)"},"pitfalls":[]}

@@ -1,0 +1,1 @@
+{"id":"oa-standard-scaler","title":"sklearn class for zero mean and unit variance","type":"oa-sim","difficulty":"easy","prompt":"Identify the sklearn class that converts features to have a mean of zero and a standard deviation of one.\nA) Preprocessing\nB) Normalizer\nC) MinMaxScaler\nD) PCA\nE) StandardScaler","examples":[],"hasGuide":true,"hasFollowUps":false}

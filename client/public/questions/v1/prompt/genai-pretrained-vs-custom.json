@@ -1,0 +1,1 @@
+{"id":"genai-pretrained-vs-custom","title":"Pretrained versus custom model","type":"genai","difficulty":"unknown","prompt":"Under what conditions would you build/integrate an existing pre-trained model versus training a custom machine learning model from scratch?","examples":[],"hasGuide":false,"hasFollowUps":false}

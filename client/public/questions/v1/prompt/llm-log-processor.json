@@ -1,0 +1,1 @@
+{"id":"llm-log-processor","title":"llm_log_processor.py","type":"debug","difficulty":"medium","prompt":"Extend the log processor: implement `categorize_logs`, classifying each log line into a `LogCategory` enum using an LLM (GPT-4o). Make classification robust to verbose model output, and parallelize the (IO-bound) LLM calls.","examples":[],"hasGuide":true,"hasFollowUps":false}

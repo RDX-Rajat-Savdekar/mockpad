@@ -1,0 +1,1 @@
+{"approach":"Sort by (-bid, timestamp). Walk the list, subtract quantity (or allocate one-at-a-time inside a tied bid group). Anyone who never received an item goes on the result list, then sort ids.","complexity":{"time":"O(n log n)","space":"O(n)"},"pitfalls":["A partial fill still counts as fulfilled","Return sorted ids, not the order you allocated"]}

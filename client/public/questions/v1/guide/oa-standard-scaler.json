@@ -1,0 +1,1 @@
+{"approach":"E. StandardScaler subtracts the mean and scales to unit variance. MinMaxScaler rescales to a range. Normalizer scales rows.","pitfalls":[]}

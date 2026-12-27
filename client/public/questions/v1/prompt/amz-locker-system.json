@@ -1,0 +1,1 @@
+{"id":"amz-locker-system","title":"Amazon locker system","type":"lld","difficulty":"unknown","prompt":"Design Amazon Locker. Lockers small/medium/large. Support OTP, package allocation, pickup. Distinct from the locker-toggle math puzzle.","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"approach":"Union-find on emails. Map email → name. Group by root, sort emails.","complexity":{"time":"O(n α(n) + n log n)","space":"O(n)"},"pitfalls":[]}

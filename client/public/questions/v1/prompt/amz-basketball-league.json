@@ -1,0 +1,1 @@
+{"id":"amz-basketball-league","title":"Basketball league","type":"lld","difficulty":"unknown","prompt":"Model league, conferences, divisions, teams, players. Return top 10 teams by cumulative player score.","examples":[],"hasGuide":false,"hasFollowUps":false}

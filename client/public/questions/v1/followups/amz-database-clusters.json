@@ -1,0 +1,1 @@
+["Recursive DFS stack overflow on large N — iterative stack or Union-Find","Sparse graph, N huge — adjacency list, O(V+E), not scan N²","Dynamic edge inserts — Union-Find with path compression (+ union by rank)"]
