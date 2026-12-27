@@ -29,6 +29,7 @@ import PhoneNav from '../components/room/PhoneNav'
 import SidePanel from '../components/room/SidePanel'
 import StatusBar from '../components/room/StatusBar'
 import TitleBar from '../components/room/TitleBar'
+import VoiceBubble from '../components/voice/VoiceBubble'
 import { BOTTOM_PANELS, CENTER_TABS, SIDE_PANELS } from '../components/room/panels'
 import '../styles/room.css'
 
@@ -77,6 +78,7 @@ export default function Room() {
   const [openedTabs, setOpenedTabs] = useState([]) // center tabs opened so far
   const [seenFeedback, setSeenFeedback] = useState('[]')
   const [picking, setPicking] = useState(false)
+  const [voiceOpen, setVoiceOpen] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
 
   const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
@@ -483,6 +485,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       type: () => handleTypeChange(value),
       'reset-editor': () => setConfirming({ action: 'reset' }),
       'save-copy': handleSaveCopy,
+      voice: () => setVoiceOpen(true),
       summary: handleOpenSummary,
       help: () => setShowFeatures(true),
       end: () => setConfirming({ action: 'end' }),
@@ -619,6 +622,11 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             </Group>
           </Panel>
         </Group>
+        <VoiceBubble
+          open={voiceOpen}
+          onOpenChange={setVoiceOpen}
+          room={{ yText, language, interviewType, round: round.id, question }}
+        />
       </div>
 
       <StatusBar
