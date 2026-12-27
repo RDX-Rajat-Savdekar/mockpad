@@ -4,6 +4,7 @@ const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocke
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
 const { createTelemetry } = require('./telemetry')
+const { createVoice, VOICE_PATH } = require('./voice')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
 const INACTIVITY_TTL = 5 * 60 * 1000       // empty room → delete after 5 min
@@ -18,7 +19,9 @@ const SWEEP_MS = 60 * 1000
 const MAX_TELEMETRY_BYTES = 16 * 1024
 
 const ldb = new LeveldbPersistence('./storage')
-const telemetry = createTelemetry(process.env.TELEMETRY_DIR || './telemetry-data')
+const DATA_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
+const telemetry = createTelemetry(DATA_DIR)
+const voice = createVoice({ dataDir: DATA_DIR })
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -265,6 +268,12 @@ const wss = new WebSocketServer({
 })
 
 wss.on('connection', (ws, req) => {
+  // Cannot be a room: the slash in a room name arrives as %2F.
+  if (req.url === VOICE_PATH) {
+    voice.connect(ws, req)
+    return
+  }
+
   let roomName
   try {
     roomName = decodeURIComponent((req.url || '/').slice(1).split('?')[0] || 'default')

@@ -131,7 +131,7 @@
 .people-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
 
 /* ── Body ── */
-.room-body { display: flex; flex: 1; min-height: 0; }
+.room-body { position: relative; display: flex; flex: 1; min-height: 0; }
 #workbench { flex: 1; min-width: 0; }
 
 .divider-column, .divider-row { background: var(--border-subtle); transition: background 0.15s; }

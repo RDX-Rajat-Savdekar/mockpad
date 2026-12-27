@@ -62,6 +62,7 @@ export function buildCommands({
       id: `type:${id}`, label: `Change interview type to ${INTERVIEW_TYPES[id].label}`,
     })),
     { id: 'reset-editor', label: 'Reset editor', keywords: 'clear code' },
+    { id: 'voice', label: 'Open voice interviewer', keywords: 'ai call speak talk bubble' },
     { id: 'save-copy', label: 'Save a copy to History', keywords: 'keep download session' },
     { id: 'summary', label: 'Open summary', keywords: 'export download markdown' },
     { id: 'help', label: 'Open help', keywords: 'features shortcuts' },
