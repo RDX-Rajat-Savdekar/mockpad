@@ -31,7 +31,7 @@ const FEATURES = [
   },
   {
     icon: '◈',
-    name: 'Resource drawer',
+    name: 'Resources',
     desc: 'LeetCode patterns with insertable code templates, behavioral STAR questions, system design checklist, and general tips — all without leaving the room.',
   },
   {
@@ -51,17 +51,17 @@ const FEATURES = [
   },
 ]
 
-export default function FeaturesModal({ onClose, onDemo }) {
+export default function FeaturesModal({ shortcut, onClose }) {
   return (
     <div style={styles.backdrop} onClick={onClose}>
-      <div style={styles.modal} onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Help" style={styles.modal} onClick={e => e.stopPropagation()}>
 
         <div style={styles.header}>
           <div>
             <div style={styles.title}>What MockPad does</div>
             <div style={styles.subtitle}>Everything you need for a mock interview, nothing else.</div>
           </div>
-          <button onClick={onClose} style={styles.closeBtn}>✕</button>
+          <button autoFocus onClick={onClose} aria-label="Close help" style={styles.closeBtn}>✕</button>
         </div>
 
         <div style={styles.grid}>
@@ -77,8 +77,10 @@ export default function FeaturesModal({ onClose, onDemo }) {
         </div>
 
         <div style={styles.footer}>
-          <button onClick={onClose} style={styles.closeLink}>Maybe later</button>
-          <button onClick={onDemo} style={styles.demoBtn}>Try demo room →</button>
+          <span style={styles.keys}>
+            Commands {shortcut('palette')} · Run {shortcut('run')} · Side panel {shortcut('toggle-side')} · Output {shortcut('toggle-bottom')}
+          </span>
+          <button onClick={onClose} style={styles.doneBtn}>Close</button>
         </div>
 
       </div>
@@ -123,18 +125,18 @@ const styles = {
   },
   subtitle: {
     fontSize: '13px',
-    color: '#666',
+    color: '#aaa',
     fontFamily: 'var(--font)',
   },
   closeBtn: {
     background: 'none', border: 'none',
-    color: '#555', fontSize: '18px',
+    color: '#bbb', fontSize: '18px',
     cursor: 'pointer', padding: '0 4px',
     flexShrink: 0,
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
     gap: '1px',
     overflowY: 'auto',
     background: '#2a2a2a',
@@ -165,7 +167,7 @@ const styles = {
   },
   desc: {
     fontSize: '12px',
-    color: '#777',
+    color: '#aaa',
     lineHeight: '1.55',
   },
   footer: {
@@ -177,13 +179,8 @@ const styles = {
     borderTop: '1px solid #2a2a2a',
     flexShrink: 0,
   },
-  closeLink: {
-    background: 'none', border: 'none',
-    color: '#555', fontSize: '13px',
-    cursor: 'pointer', fontFamily: 'var(--font)',
-    padding: '8px 12px',
-  },
-  demoBtn: {
+  keys: { flex: 1, color: '#aaa', fontSize: '12px', lineHeight: 1.6 },
+  doneBtn: {
     background: '#0e7a0e', border: 'none',
     borderRadius: '6px', color: '#fff',
     fontSize: '13px', fontWeight: 'bold',

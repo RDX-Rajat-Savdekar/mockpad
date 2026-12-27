@@ -1,28 +1,23 @@
 import Icon from './Icon'
 
-// An icon is lit while its section is on screen, and clicking a lit one hides the panel.
-export default function ActivityBar({ isInterviewer, sideOpen, sideTab, onShow, onHide, onSummary, onHelp, hideShortcut }) {
-  const sections = [
-    { id: 'question', label: 'Question' },
-    isInterviewer && { id: 'guide', label: 'Guide' },
-    { id: 'notes', label: 'Notes' },
-    { id: 'resources', label: 'Resources' },
-  ].filter(Boolean)
+const QUESTION = { id: 'question', label: 'Question', icon: 'question' }
 
+// An icon is lit while its section is on screen, and clicking a lit one hides the panel.
+export default function ActivityBar({ panels, layout, onSummary, onHelp, shortcut }) {
   return (
-    <nav className="activity-bar" aria-label="Side panel sections">
-      {sections.map(({ id, label }) => {
-        const lit = sideOpen && (id === 'question' || id === sideTab)
+    <nav className="activity-bar" aria-label="Side panel">
+      {[QUESTION, ...panels].map(({ id, label, icon }) => {
+        const lit = layout.sideOpen && (id === 'question' || id === layout.sideTab)
         return (
           <button
             key={id}
             className="activity-button"
             aria-label={label}
             aria-pressed={lit}
-            data-tip={lit ? `${label}: hide side panel (${hideShortcut})` : label}
-            onClick={() => (lit ? onHide() : onShow(id))}
+            data-tip={lit ? `${label}: hide side panel (${shortcut('toggle-side')})` : label}
+            onClick={() => (lit ? layout.toggleSide() : layout.show(id))}
           >
-            <Icon name={id} size={22} />
+            <Icon name={icon} size={22} />
           </button>
         )
       })}

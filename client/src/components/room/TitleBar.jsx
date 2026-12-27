@@ -3,7 +3,8 @@ import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useSharedValue } from '../../hooks/useSharedValue'
 import Timer from '../Timer'
 import Icon from './Icon'
-import PeopleButton, { RoleName } from './PeopleButton'
+import PeopleButton from './PeopleButton'
+import RoleName from './RoleName'
 
 const MAX_CHIPS = 3
 const ROLE_ORDER = ['interviewer', 'interviewee']

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import '../styles/tabs.css'
 
-// tabs: [{ id, label, controls }], where `controls` is the id of the panel it shows.
+// tabs: [{ id, label }]. Each tab shows the element with the id `panel-<id>`.
 export default function Tabs({ label, tabs, active, onSelect, className = '', children }) {
   const listRef = useRef(null)
 
@@ -27,7 +27,7 @@ export default function Tabs({ label, tabs, active, onSelect, className = '', ch
             key={tab.id}
             role="tab"
             aria-selected={tab.id === active}
-            aria-controls={tab.controls}
+            aria-controls={`panel-${tab.id}`}
             tabIndex={tab.id === active ? 0 : -1}
             onClick={() => onSelect(tab.id)}
             className="tab"
