@@ -229,7 +229,7 @@ const styles = {
     fontWeight: 'bold',
     fontSize: '14px',
     color: '#e0e0e0',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   closeBtn: {
     background: 'none', border: 'none',
@@ -252,7 +252,7 @@ const styles = {
     color: active ? '#d4d4d4' : '#666',
     fontSize: '11px',
     cursor: 'pointer',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     transition: 'color 0.15s, border-color 0.15s',
     marginBottom: '-1px',
   }),
@@ -275,7 +275,7 @@ const styles = {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
     textAlign: 'left',
   },
-  patternName: { fontSize: '13px', color: '#d4d4d4', fontFamily: 'monospace', fontWeight: 'bold' },
+  patternName: { fontSize: '13px', color: '#d4d4d4', fontFamily: 'var(--font)', fontWeight: 'bold' },
   patternWhen: { fontSize: '11px', color: '#666', marginTop: '2px' },
   chevron: { color: '#555', fontSize: '10px', flexShrink: 0 },
   codeBlock: {
@@ -292,12 +292,12 @@ const styles = {
     background: '#1a4a1a', border: '1px solid #3a6a3a',
     color: '#8fd88f', borderRadius: '4px',
     fontSize: '11px', padding: '3px 10px', cursor: 'pointer',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   code: {
     margin: 0, padding: '12px',
     fontSize: '11px', color: '#d4d4d4',
-    fontFamily: 'monospace', lineHeight: '1.6',
+    fontFamily: 'var(--font)', lineHeight: '1.6',
     overflowX: 'auto', whiteSpace: 'pre',
   },
   tipRow: {
@@ -315,7 +315,7 @@ const styles = {
     background: '#252525', border: '1px solid #333',
     borderRadius: '6px', padding: '10px',
   },
-  starLabel: { fontSize: '11px', fontWeight: 'bold', color: '#569cd6', marginBottom: '4px', fontFamily: 'monospace' },
+  starLabel: { fontSize: '11px', fontWeight: 'bold', color: '#569cd6', marginBottom: '4px', fontFamily: 'var(--font)' },
   starDesc: { fontSize: '11px', color: '#888', lineHeight: '1.4' },
   questionRow: {
     display: 'flex', gap: '8px',
@@ -328,7 +328,7 @@ const styles = {
   checkStep: {
     fontSize: '12px', fontWeight: 'bold',
     color: '#d4a44a', marginBottom: '6px',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   checkRow: {
     display: 'flex', gap: '8px', alignItems: 'flex-start',
@@ -353,6 +353,6 @@ const styles = {
     borderRadius: '6px', padding: '12px',
     marginBottom: '8px',
   },
-  tipTitle: { fontSize: '13px', fontWeight: 'bold', color: '#d4d4d4', marginBottom: '4px', fontFamily: 'monospace' },
+  tipTitle: { fontSize: '13px', fontWeight: 'bold', color: '#d4d4d4', marginBottom: '4px', fontFamily: 'var(--font)' },
   tipBody: { fontSize: '12px', color: '#888', lineHeight: '1.5' },
 }

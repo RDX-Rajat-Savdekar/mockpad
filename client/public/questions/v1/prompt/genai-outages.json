@@ -1,0 +1,1 @@
+{"id":"genai-outages","title":"LLM outages and circuit breakers","type":"genai","difficulty":"unknown","prompt":"How do you handle LLM service degradation, throttling, or API outages using patterns like circuit breakers and cached responses?","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"id":"goog-longest-subseq-diff","title":"Longest subsequence with abs diff at most 1 then at most k","type":"dsa","difficulty":"unknown","prompt":"Longest subsequence where consecutive absolute difference is at most 1; follow-up at most k. WhatsApp fragment in Google notes.","examples":[],"hasGuide":false,"hasFollowUps":true}

@@ -1,0 +1,1 @@
+{"id":"genai-llm-vs-rules","title":"LLM versus deterministic rules","type":"genai","difficulty":"unknown","prompt":"How do you evaluate whether a software engineering problem requires an LLM versus traditional deterministic rules (e.g. SQL, regex, microservices)?","examples":[],"hasGuide":false,"hasFollowUps":false}

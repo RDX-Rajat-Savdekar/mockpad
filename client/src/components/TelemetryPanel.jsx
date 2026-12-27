@@ -126,7 +126,7 @@ export default function TelemetryPanel({ passkey }) {
               {errors.slice(0, 10).map((e) => (
                 <tr key={`${e.source}${e.name}${e.where}`}>
                   <td style={styles.td}>{e.name}</td>
-                  <td style={{ ...styles.td, fontFamily: 'monospace' }}>{e.where}</td>
+                  <td style={{ ...styles.td, fontFamily: 'var(--font)' }}>{e.where}</td>
                   <td style={styles.td}>{e.source}</td>
                   <td style={styles.td}>{e.count}</td>
                   <td style={styles.td}>{new Date(e.lastAt).toLocaleString()}</td>

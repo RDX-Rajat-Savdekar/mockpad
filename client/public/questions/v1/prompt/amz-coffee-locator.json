@@ -1,0 +1,1 @@
+{"id":"amz-coffee-locator","title":"Coffee shop locator","type":"lld","difficulty":"unknown","prompt":"Current position (1,1) and coffee shop coordinates from a file. Return the nearest 3 coffee shops.","examples":[],"hasGuide":false,"hasFollowUps":false}

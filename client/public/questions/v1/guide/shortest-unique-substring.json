@@ -1,0 +1,1 @@
+{"approach":"For each word, try substrings by increasing length (and left-to-right) until one is absent from every other word.","pitfalls":[]}

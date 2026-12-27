@@ -1,0 +1,1 @@
+["Prime membership rule (fail if non-Prime; conditional if unverified)","Missing fields as CONDITIONAL rather than FAIL (tri-state eligibility)","Add a new rule (min cart value, first-time user) without editing the evaluator"]

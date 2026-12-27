@@ -118,13 +118,13 @@ const styles = {
     fontSize: '18px',
     fontWeight: 'bold',
     color: '#e0e0e0',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     marginBottom: '4px',
   },
   subtitle: {
     fontSize: '13px',
     color: '#666',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   closeBtn: {
     background: 'none', border: 'none',
@@ -153,14 +153,14 @@ const styles = {
     width: '22px',
     textAlign: 'center',
     color: '#569cd6',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     fontWeight: 'bold',
   },
   name: {
     fontSize: '13px',
     fontWeight: 'bold',
     color: '#d4d4d4',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     marginBottom: '4px',
   },
   desc: {
@@ -180,7 +180,7 @@ const styles = {
   closeLink: {
     background: 'none', border: 'none',
     color: '#555', fontSize: '13px',
-    cursor: 'pointer', fontFamily: 'monospace',
+    cursor: 'pointer', fontFamily: 'var(--font)',
     padding: '8px 12px',
   },
   demoBtn: {
@@ -188,6 +188,6 @@ const styles = {
     borderRadius: '6px', color: '#fff',
     fontSize: '13px', fontWeight: 'bold',
     padding: '10px 20px', cursor: 'pointer',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
 }

@@ -1,0 +1,1 @@
+{"id":"oa-docker-restart","title":"Docker restart policy for a non-zero exit","type":"oa-sim","difficulty":"easy","prompt":"Ensure Docker restarts a container if it exits with a non-zero status. Which restart policy?\nA) restart  B) always  C) exit  D) no  E) on-failure","examples":[],"hasGuide":true,"hasFollowUps":false}

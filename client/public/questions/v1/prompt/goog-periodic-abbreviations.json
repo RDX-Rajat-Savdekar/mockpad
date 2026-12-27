@@ -1,0 +1,1 @@
+{"id":"goog-periodic-abbreviations","title":"Periodic-table abbreviations form a string","type":"dsa","difficulty":"unknown","prompt":"Each element has abbreviations. You are given abbreviations and a string; figure out whether the string can be formed using those abbreviations.","examples":[],"hasGuide":false,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"approach":"Minimal diffs: resolve the upload directory, filter .csv only, parse rows, format the response, dedup by the key the tests use.","pitfalls":[]}
