@@ -86,6 +86,11 @@ export function useYjs(roomId, editor, username, color, userId) {
     const onSync = (isSynced) => {
       if (isSynced && firstSync) {
         firstSync = false
+        // Lets the server refuse a page that was in this room before it was ended, such as
+        // one brought back with the Back button, which would restore the deleted contents.
+        // A length of time, because the two clocks can differ.
+        const joinedAt = Date.now()
+        Object.defineProperty(provider.params, 'joinedMsAgo', { enumerable: true, get: () => String(Date.now() - joinedAt) })
         trackTiming('room_sync', performance.now() - startedAt)
       }
       setSynced(!!isSynced)
