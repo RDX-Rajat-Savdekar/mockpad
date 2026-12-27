@@ -7,7 +7,11 @@ on:
       - 'server/**'
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to DigitalOcean
