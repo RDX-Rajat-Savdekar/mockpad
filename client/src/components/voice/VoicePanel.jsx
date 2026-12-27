@@ -6,7 +6,7 @@ const START_COMMAND = 'uv run --project voice mockpad-voice'
 const PROBLEMS = ['denied', 'no-mic', 'lost', 'error']
 const TITLES = {
   connecting: 'Connecting…',
-  offline: 'Not running',
+  offline: 'Not available',
   loading: 'Starting up…',
   ready: 'Ready',
   mic: 'Waiting for the microphone…',
@@ -49,12 +49,12 @@ function CopyCommand() {
   )
 }
 
-function Body({ phase, message }) {
+function Body({ phase, message, hosted }) {
   switch (phase) {
     case 'offline':
       return (
         <>
-          <p>The interviewer runs on your own Mac, and it is not running yet. Open Terminal in your mockpad folder and run:</p>
+          <p>The voice interviewer is not available on this site right now. You can run it on your own Mac: open Terminal in your mockpad folder and run:</p>
           <CopyCommand />
           <p>When it says “Ready”, press Retry. If your browser asks to reach devices or apps on this computer, allow it.</p>
         </>
@@ -65,7 +65,12 @@ function Body({ phase, message }) {
       return (
         <>
           <p>A spoken practice interview about the code in this room. Talk normally, and talk over it whenever you like.</p>
-          <p className="voice-note">Only you hear it. Your voice stays on this Mac; the words and the room’s code go to Claude.</p>
+          <p className="voice-note">
+            Only you hear it.{' '}
+            {hosted
+              ? 'Your voice, the question and the room’s code go to OpenAI.'
+              : 'Your voice stays on this Mac; the words, the question and the room’s code go to Claude.'}
+          </p>
         </>
       )
     case 'mic':
@@ -75,9 +80,15 @@ function Body({ phase, message }) {
     case 'no-mic':
       return <p>No microphone could be opened. Connect one, or close the app that is using it, then try again.</p>
     case 'lost':
-      return <p>The interviewer stopped responding, so the call ended. Your code is safe. Check that it is still running in Terminal, then reconnect.</p>
+      return (
+        <p>
+          The interviewer stopped responding, so the call ended. Your code is safe.{' '}
+          {hosted ? 'Check your connection, then reconnect.' : 'Check that it is still running in Terminal, then reconnect.'}
+        </p>
+      )
     case 'error':
-      return <p>{message}</p>
+    case 'ended':
+      return message && <p>{message}</p>
     default:
       return null
   }
@@ -95,7 +106,8 @@ const ACTIONS = {
 
 export default function VoicePanel({ open, onClose, onStatus, bubbleRef, yText, sharedMap }) {
   const { call, ...state } = useVoiceCall({ yText, sharedMap, bubbleRef })
-  const { phase, muted, captions } = state
+  const { phase, muted, captions, hosted, needsCode } = state
+  const [code, setCode] = useState('')
   const panelRef = useRef(null)
   const status = bubbleStatus(state)
   const inCall = phase === 'live' || phase === 'starting'
@@ -130,7 +142,22 @@ export default function VoicePanel({ open, onClose, onStatus, bubbleRef, yText, 
         <button className="voice-close" onClick={onClose} aria-label={inCall ? 'Hide panel, stay in the call' : 'Close'}>×</button>
       </header>
 
-      <div className="voice-body"><Body {...state} /></div>
+      <div className="voice-body">
+        <Body {...state} />
+        {needsCode && action?.[1] === 'start' && (
+          <form
+            id="voice-code"
+            className="voice-code"
+            onSubmit={(e) => {
+              e.preventDefault()
+              call.start(code)
+            }}
+          >
+            <label htmlFor="voice-code-input">Access code from the site’s owner</label>
+            <input id="voice-code-input" type="password" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} />
+          </form>
+        )}
+      </div>
 
       {captions.length > 0 && (
         <div className="voice-captions" tabIndex={0} role="region" aria-label="Captions">
@@ -155,7 +182,10 @@ export default function VoicePanel({ open, onClose, onStatus, bubbleRef, yText, 
       )}
       {action && (
         <footer>
-          <button className="voice-btn voice-main" onClick={call[action[1]]}>{action[0]}</button>
+          {needsCode && action[1] === 'start'
+            ? <button className="voice-btn voice-main" type="submit" form="voice-code">{action[0]}</button>
+            : <button className="voice-btn voice-main" onClick={() => call[action[1]]()}>{action[0]}</button>}
+          {hosted && phase === 'ready' && <button className="voice-btn" onClick={call.connectLocal}>Use my Mac instead</button>}
         </footer>
       )}
     </section>

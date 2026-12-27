@@ -180,7 +180,7 @@ class Interview:
         start = max(time.monotonic(), self._playing_until)
         self._playing_until = self._last_voice = start + len(samples) / 24_000
         self._spoken.append((start, text))
-        self._send({"type": "say", "text": text, "audio": base64.b64encode(samples.tobytes()).decode()})
+        self._send({"type": "say", "text": f"{text} ", "audio": base64.b64encode(samples.tobytes()).decode()})
 
     async def _watch_silence(self):
         while True:

@@ -1,7 +1,7 @@
 .voice-panel {
   position: absolute;
   right: 68px;
-  width: min(356px, 100% - 68px);
+  width: min(372px, 100% - 68px);
   display: flex;
   flex-direction: column;
   background: var(--surface-raised, #252525);
@@ -57,6 +57,17 @@
 .voice-captions li[data-who='ai'] b { color: var(--role-interviewer, #7ab3f5); }
 .voice-captions em { color: var(--text-muted, #999); font-style: normal; }
 .voice-body:empty + .voice-captions { border-top: 0; }
+
+.voice-code { display: grid; gap: 4px; }
+.voice-code input {
+  padding: 5px 8px;
+  background: var(--surface, #1e1e1e);
+  border: 1px solid var(--border-control, #555);
+  border-radius: 4px;
+  color: var(--text, #d4d4d4);
+  font: inherit;
+}
+.voice-code input:focus-visible { outline: 2px solid var(--select-text, #7ab3f5); outline-offset: -1px; }
 
 .voice-panel footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border-subtle, #3a3a3a); flex-shrink: 0; }
 
