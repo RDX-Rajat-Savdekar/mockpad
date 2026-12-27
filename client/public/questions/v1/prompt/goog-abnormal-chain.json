@@ -1,0 +1,1 @@
+{"id":"goog-abnormal-chain","title":"Abnormal-node chain length in a tree","type":"dsa","difficulty":"unknown","prompt":"Find the length of the chain of a tree. A normal node has 0 or 2 children. A node with exactly 1 child is abnormal. A chain is consecutive abnormal nodes.","examples":[],"hasGuide":false,"hasFollowUps":false}

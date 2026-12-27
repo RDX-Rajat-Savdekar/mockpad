@@ -1,0 +1,1 @@
+{"approach":"Match the test expectations: auth 401/403, validate body, allocate a per-team id, actually call create, return the serialized issue.","pitfalls":[]}

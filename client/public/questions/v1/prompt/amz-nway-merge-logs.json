@@ -1,0 +1,1 @@
+{"id":"amz-nway-merge-logs","title":"N-way merge of sorted log files","type":"dsa","difficulty":"medium","prompt":"Given n sorted files (log files), merge them into a single file (n-way merge).","examples":[],"hasGuide":false,"hasFollowUps":false}

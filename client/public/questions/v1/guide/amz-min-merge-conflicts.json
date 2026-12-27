@@ -1,0 +1,1 @@
+{"approach":"Count inversions created by the forced interleaving order, both inside each string and across strings. Pick the merge that minimizes those inversions.","pitfalls":[]}

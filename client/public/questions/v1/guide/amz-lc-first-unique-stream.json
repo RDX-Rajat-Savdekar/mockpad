@@ -1,0 +1,1 @@
+{"approach":"Count frequencies then scan for the first char with count 1. For a true stream, keep a queue of candidates plus a count/seen map and evict from the front when a character repeats.","complexity":{"time":"O(n)","space":"O(alphabet)"},"pitfalls":[]}

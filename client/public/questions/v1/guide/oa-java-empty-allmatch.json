@@ -1,0 +1,1 @@
+{"approach":"C. Every string has length 3, so the filter yields an empty stream. allMatch on an empty stream is vacuously true.","pitfalls":[]}

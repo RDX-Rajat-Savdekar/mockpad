@@ -1,0 +1,1 @@
+{"approach":"B, C, and E. A GAN discriminator is trained to separate real and synthetic images. ImageNet CNN backbones transfer visual features into a forgery classifier.","pitfalls":[]}

@@ -1,0 +1,1 @@
+{"id":"amz-transport-network","title":"Transportation network","type":"lld","difficulty":"unknown","prompt":"Part 1: undirected graph, return connected warehouse clusters. Follow-up: directed reachability. Follow-up: topological processing order.","examples":[],"hasGuide":false,"hasFollowUps":true}

@@ -1,0 +1,1 @@
+{"approach":"Canonicalize the grouping key from the requested fields (sorted / tuple), ignore extra keys, sort output for determinism. Part 3 is a small strategy interface plus an NDJSON writer.","pitfalls":[]}

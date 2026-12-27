@@ -1,0 +1,1 @@
+{"approach":"Part 1: per-string max-char frequency / length; pick the min. Part 2: average pairwise multiset Jaccard, pick the min. Output is concatenation of chars that appear only inside the selected set.","pitfalls":["Jaccard is multiset, not set","ties in selection"]}

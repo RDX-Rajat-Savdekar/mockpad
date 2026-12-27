@@ -1,0 +1,1 @@
+{"id":"mern-movie-controllers","title":"MERN movie controllers","type":"debug","difficulty":"medium","prompt":"A MERN-stack codebase with six broken API endpoints across follow, notification, and admin movie controllers (controllers have validation but missing DB operations). Drive `npm test` failures from six to zero.","examples":[],"hasGuide":true,"hasFollowUps":false}

@@ -1,0 +1,1 @@
+{"id":"genai-validate-code","title":"Validating AI-generated code","type":"genai","difficulty":"unknown","prompt":"Describe your exact process for validating and verifying AI-generated code before merging it into a main codebase.","examples":[],"hasGuide":false,"hasFollowUps":false}

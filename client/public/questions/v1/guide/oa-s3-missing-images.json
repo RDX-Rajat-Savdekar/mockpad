@@ -1,0 +1,1 @@
+{"approach":"A, C, and E. Block Public Access, an explicit ACL deny, or a missing CORS policy can hide objects from a page on another origin. S3 is not placed in a security group.","pitfalls":[]}

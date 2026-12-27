@@ -1,0 +1,1 @@
+{"id":"genai-exfiltration","title":"Tool-using agent data exfiltration","type":"genai","difficulty":"unknown","prompt":"How do you prevent data exfiltration when giving an LLM agent access to external API tools and database connections?","examples":[],"hasGuide":false,"hasFollowUps":false}

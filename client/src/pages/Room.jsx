@@ -13,6 +13,8 @@ import CountdownOverlay from '../components/CountdownOverlay'
 import TipsModal from '../components/TipsModal'
 import SummaryModal from '../components/SummaryModal'
 import FeaturesModal from '../components/FeaturesModal'
+import QuestionPane from '../components/question/QuestionPane'
+import GuidePane from '../components/question/GuidePane'
 
 function useVerticalResize(initial) {
   const [pcts, setPcts] = useState(initial)
@@ -500,14 +502,17 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           <div style={styles.rightPanel} ref={containerRef}>
 
             <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
-              <div style={styles.panelLabel}>Output</div>
-              <pre style={styles.outputText}>{output || 'Hit Run to see output here'}</pre>
+              <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={output}>
+                <pre style={styles.outputText}>{output || 'Hit Run to see output here'}</pre>
+              </QuestionPane>
             </div>
 
             <div style={styles.dragHandle} onMouseDown={(e) => onDividerMouseDown(0, e)} />
 
             <div style={{ ...styles.section, height: `${pcts[1]}%` }}>
-              <NotesPanel sharedMap={sharedMap} myRole={myRole} />
+              <GuidePane sharedMap={sharedMap} myRole={myRole} interviewType={interviewType}>
+                <NotesPanel sharedMap={sharedMap} myRole={myRole} />
+              </GuidePane>
             </div>
 
           </div>
@@ -701,11 +706,6 @@ const styles = {
   dragHandle: {
     height: '5px', background: '#333', cursor: 'row-resize', flexShrink: 0,
     borderTop: '1px solid #444', borderBottom: '1px solid #444',
-  },
-  panelLabel: {
-    padding: '6px 12px', background: '#2d2d2d', borderBottom: '1px solid #444',
-    fontSize: '11px', color: '#888', textTransform: 'uppercase',
-    letterSpacing: '0.05em', flexShrink: 0,
   },
   outputText: {
     flex: 1, padding: '10px 12px', margin: 0,
