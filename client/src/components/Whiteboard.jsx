@@ -69,9 +69,17 @@ export default function Whiteboard({ doc, awareness, onApi }) {
   }, [elementMap, pullElements, pushElements])
 
   // A layout effect, because useYjs closes the connection in a passive effect cleanup
-  useLayoutEffect(() => () => {
-    pushElements.flush()
-    pushPointer.flush()
+  // and, when the tab closes, in a listener that the capture phase runs ahead of.
+  useLayoutEffect(() => {
+    function flush() {
+      pushElements.flush()
+      pushPointer.flush()
+    }
+    window.addEventListener('beforeunload', flush, { capture: true })
+    return () => {
+      window.removeEventListener('beforeunload', flush, { capture: true })
+      flush()
+    }
   }, [pushElements, pushPointer])
 
   // ── awareness → Excalidraw collaborator cursors ───────
