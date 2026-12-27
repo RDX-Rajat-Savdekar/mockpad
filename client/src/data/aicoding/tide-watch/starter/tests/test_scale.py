@@ -4,7 +4,7 @@ from time import perf_counter
 from tide.readings import Reading
 from tide.report import rolling_high
 
-SECONDS_ALLOWED = 1.0
+SECONDS_ALLOWED = 0.5
 
 
 def test_a_month_of_readings_stays_quick():
