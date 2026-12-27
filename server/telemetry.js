@@ -6,7 +6,7 @@ const path = require('path')
 
 const RETAIN_DAYS = 90
 const FLUSH_MS = 30 * 1000
-const MAX_ERRORS = 50
+const MAX_ERRORS_PER_SOURCE = 25
 const MAX_CLIENT_EVENTS_PER_MIN = 600
 const BUCKETS_MS = [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000]
 
@@ -15,6 +15,13 @@ const CLIENT_COUNTS = new Set(['app_load', 'run_ok', 'run_unavailable', 'room_sy
 const CLIENT_TIMINGS = new Set([
   'first_paint', 'room_sync', 'run_python', 'run_javascript', 'run_java', 'run_cpp',
 ])
+const CLIENT_ERRORS = new Set([
+  'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'AggregateError',
+  'AbortError', 'DataCloneError', 'InvalidStateError', 'NetworkError', 'NotAllowedError',
+  'NotFoundError', 'NotReadableError', 'NotSupportedError', 'QuotaExceededError', 'SecurityError',
+  'TimeoutError',
+])
+const SOURCE_LOCATION = /^[\w.-]{1,60}\.jsx?:\d{1,7}:\d{1,7}$/
 
 const today = () => new Date().toISOString().slice(0, 10)
 const emptyDay = () => ({ counts: {}, timings: {}, peaks: {} })
@@ -80,7 +87,9 @@ function createTelemetry(dir) {
       state.errors.push({ source, name, where, count: 1, lastAt: Date.now() })
     }
     state.errors.sort((a, b) => b.lastAt - a.lastAt)
-    state.errors.length = Math.min(state.errors.length, MAX_ERRORS)
+    // Capped per source so a flood of browser errors cannot push out server ones.
+    const kept = {}
+    state.errors = state.errors.filter((e) => (kept[e.source] = (kept[e.source] ?? 0) + 1) <= MAX_ERRORS_PER_SOURCE)
   }
 
   // Returns false when the shared per-minute budget is used up.
@@ -91,8 +100,12 @@ function createTelemetry(dir) {
     for (const e of events) {
       if (++windowCount > MAX_CLIENT_EVENTS_PER_MIN) return false
       if (e?.type === 'count' && CLIENT_COUNTS.has(e.name)) count(e.name)
-      else if (e?.type === 'timing' && CLIENT_TIMINGS.has(e.name) && e.ms >= 0 && e.ms <= 600000) timing(e.name, e.ms)
-      else if (e?.type === 'error') error('client', String(e.name).slice(0, 60), String(e.where).slice(0, 120))
+      else if (e?.type === 'timing' && CLIENT_TIMINGS.has(e.name) && typeof e.ms === 'number' && e.ms >= 0 && e.ms <= 600000) timing(e.name, e.ms)
+      else if (e?.type === 'error') {
+        const name = CLIENT_ERRORS.has(e.name) ? e.name : 'OtherError'
+        const where = typeof e.where === 'string' && SOURCE_LOCATION.test(e.where) ? e.where : 'unknown'
+        error('client', name, where)
+      }
     }
     return true
   }

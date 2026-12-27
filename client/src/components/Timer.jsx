@@ -91,6 +91,7 @@ export default function Timer({ sharedMap }) {
       setRatio(computeRatio(elapsed, dur))
     }
     sharedMap.observe(onMapChange)
+    onMapChange()
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 

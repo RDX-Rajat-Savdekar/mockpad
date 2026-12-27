@@ -149,18 +149,28 @@ export default function Room() {
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 
-  // Role assignment + defaults after Yjs sync. The observer above copies them into state.
+  // Claims a role after sync. Everyone writes the same `roles` object, so when two
+  // people join at once one write is lost; observing lets that person claim again.
   useEffect(() => {
-    if (!synced || !sharedMap || !yText) return
-    const roles = sharedMap.get('roles') ?? {}
-    if (!roles[MY_ID]) {
+    if (!synced || !sharedMap || !awareness) return undefined
+    function claimRole() {
+      const saved = sharedMap.get('roles') ?? {}
+      if (saved[MY_ID]) return
+      const others = [...awareness.getStates().values()].some(({ user }) => user && user.userId !== MY_ID)
+      // Roles left by people who are gone would make everyone who returns a viewer.
+      const roles = others ? saved : {}
       const taken = Object.values(roles)
-      let role
-      if (!taken.includes('interviewer')) role = 'interviewer'
-      else if (!taken.includes('interviewee')) role = 'interviewee'
-      else role = 'viewer'
+      const role = ['interviewer', 'interviewee'].find((r) => !taken.includes(r)) ?? 'viewer'
       sharedMap.set('roles', { ...roles, [MY_ID]: role })
     }
+    sharedMap.observe(claimRole)
+    claimRole()
+    return () => sharedMap.unobserve(claimRole)
+  }, [synced, sharedMap, awareness])
+
+  // Shared defaults after Yjs sync. The observer above copies them into state.
+  useEffect(() => {
+    if (!synced || !sharedMap || !yText) return
     if (!sharedMap.get('language')) {
       const lang = searchParams.get('lang') ?? 'python'
       sharedMap.set('language', lang)

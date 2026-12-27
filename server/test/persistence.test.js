@@ -103,3 +103,23 @@ test('telemetry aggregates allowed events, ignores others, and survives a restar
   assert.deepStrictEqual(now.timings.run_python, { n: 1, p50: 300, p95: 300, max: 300 })
   assert.strictEqual(errors[0].name, 'TypeError')
 })
+
+test('telemetry never stores free text and always answers', async () => {
+  const send = (events) => fetch(`${BASE}/telemetry`, {
+    method: 'POST', body: JSON.stringify({ events }), signal: AbortSignal.timeout(2000),
+  })
+  const unprintable = { toString: 1, valueOf: 1 }
+  await send([{ type: 'error', name: 'my secret', where: 'print(secret)' }])
+  await send([{ type: 'error', name: unprintable, where: unprintable }])
+  await send([{ type: 'timing', name: 'run_python', ms: unprintable }])
+  const { errors } = await (await fetch(`${BASE}/api/admin/telemetry`, admin)).json()
+  assert.deepStrictEqual(errors.map(({ name, where, count }) => ({ name, where, count })), [
+    { name: 'OtherError', where: 'unknown', count: 2 },
+  ])
+})
+
+test('a malformed room address is refused instead of left open', async () => {
+  const ws = new WebSocket(`ws://localhost:${PORT}/%E0%A4%A`)
+  const [code] = await once(ws, 'close', { signal: AbortSignal.timeout(2000) })
+  assert.strictEqual(code, 1008)
+})
