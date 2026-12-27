@@ -14,7 +14,7 @@ export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, o
         {isInterviewer ? (
           <>
             <span>No question yet. Everyone in the room will see the one you pick.</span>
-            <button onClick={onBrowse} style={styles.primaryBtn}>Choose a question</button>
+            <button onClick={onBrowse} className="button button-accent button-large">Choose a question</button>
           </>
         ) : (
           <span>The interviewer has not picked a question yet.</span>
@@ -77,10 +77,6 @@ const styles = {
   empty: {
     flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px',
     padding: '12px', color: '#aaa', fontSize: '12px', lineHeight: 1.6, overflow: 'auto',
-  },
-  primaryBtn: {
-    background: '#1a3a5c', border: '1px solid #4a8abf', borderRadius: '4px', color: '#9cc8f8',
-    fontSize: '12px', fontWeight: 'bold', fontFamily: 'var(--font)', padding: '4px 10px', cursor: 'pointer',
   },
   title: { fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0', overflowWrap: 'anywhere' },
   meta: { fontSize: '11px', color: '#aaa', margin: '2px 0 10px' },

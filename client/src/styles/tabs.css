@@ -6,8 +6,10 @@
   background: var(--surface-raised);
   border-bottom: 1px solid var(--border);
 }
-.tab-list { display: flex; flex: 1; min-width: 0; }
+/* More tabs than fit go to a second line, so none is ever cut off. */
+.tab-list { display: flex; flex: 1; flex-wrap: wrap; min-width: 0; }
 .tab {
+  min-height: calc(var(--tab-height) - 1px);
   padding: 0 var(--space-3);
   background: none;
   border: none;
