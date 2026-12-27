@@ -165,7 +165,7 @@ function Reply({ entry, writing, isOpen, files, canEdit, decisions, onDecide }) 
       })}
       {writing && <p className="ai-muted" role="status">{entry.text ? 'Writing…' : 'Thinking…'}</p>}
       {ending && <p className="ai-muted">{ending}</p>}
-      {entry.status === 'failed' && <p className="ai-error">{String(entry.error)}</p>}
+      {entry.status === 'failed' && <p className="ai-error">{entry.error}</p>}
       {!isOpen && hasCode && !writing && (
         <Decision
           decision={decisionOn(0)}

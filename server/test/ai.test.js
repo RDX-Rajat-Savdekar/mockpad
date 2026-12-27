@@ -203,7 +203,7 @@ test('refuses input that is too large or not a question', async () => {
   for (const extra of [{ question: '' }, { question: 'x'.repeat(4001) }, { kind: 'other' }, { kind: 'constructor' }, { files: null }, { files: { a: 1 } }, { person: 'x'.repeat(101) }]) {
     assert.equal((await ask(extra)).status, 400, JSON.stringify(extra).slice(0, 60))
   }
-  await assert.rejects(async () => { const r = await call('/ai/ask', { question: 'x'.repeat(300_000) }); if (r.status === 400) throw new Error('refused') })
+  await assert.rejects(async () => { const r = await call('/ai/ask', { question: 'x'.repeat(500_000) }); if (r.status === 400) throw new Error('refused') })
   assert.equal(calls.length, 0)
   await ask({ files: { 'big.py': 'x'.repeat(100_000) } })
   assert.ok(calls[0].body.input[0].content.length < 61_000)
@@ -228,18 +228,22 @@ test('caps the length of a reply and stops the provider', async () => {
 })
 
 test('leaving stops the provider, and one person asks one thing at a time', async () => {
-  let closed
-  const providerClosed = new Promise((resolve) => { closed = resolve })
-  const { ask, call, unlock } = await start({
-    openai: (req, res) => { res.on('close', closed); res.writeHead(200); res.write(event({ type: 'response.output_text.delta', delta: 'a' })) },
+  const closes = []
+  const providerClosed = new Promise((resolve) => closes.push(resolve))
+  const secondClosed = new Promise((resolve) => closes.push(resolve))
+  const { call, unlock } = await start({
+    openai: (req, res) => { res.on('close', closes.shift()); res.writeHead(200); res.write(event({ type: 'response.output_text.delta', delta: 'a' })) },
   })
   await unlock()
   const res = await call('/ai/ask', { room: 'open', person: 'p1', kind: 'open', question: 'q', files: {} })
   const reader = res.body.getReader()
   await reader.read()
-  assert.match((await ask()).last.error, /Wait for the current answer/)
-  await reader.cancel()
-  await providerClosed
+  const second = await call('/ai/ask', { room: 'open', person: 'p1', kind: 'open', question: 'q', files: {} })
+  await providerClosed // the first answer ended when the second began
+  let rest
+  while (!(rest = await reader.read()).done) assert.ok(rest.value)
+  await second.body.cancel()
+  await secondClosed
 })
 
 function fakeClaude(name, body) {

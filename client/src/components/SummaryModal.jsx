@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { asNote } from '../utils/sharedValues'
 
 function formatMs(ms) {
   const totalSec = Math.floor(Math.max(0, ms) / 1000)
@@ -16,7 +17,8 @@ function buildMarkdown({ roomId, interviewType, language, sharedMap, editor, pee
   const code = editor?.getValue() ?? ''
   const notes = []
   sharedMap.forEach((value, key) => {
-    if (key.startsWith('sharedNotes-') && value?.text) notes.push(value)
+    const note = key.startsWith('sharedNotes-') && asNote(value)
+    if (note?.text) notes.push(note)
   })
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
   const participantLines = peers.map(p => `- **${p.isMe ? `${p.name} (you)` : p.name}** — ${p.role}`).join('\n')

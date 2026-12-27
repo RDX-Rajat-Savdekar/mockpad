@@ -1,0 +1,1 @@
+"High TPS / sub-5ms — parent map instead of copying paths; cache or precompute frequent (start, target) pairs"

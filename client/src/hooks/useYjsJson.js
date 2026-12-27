@@ -1,12 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-function jsonStore(type) {
-  let value = type.toJSON()
+const toJson = (type) => type.toJSON()
+
+function store(type, read) {
+  let value = read(type)
   return {
     get: () => value,
     subscribe(onChange) {
       const update = () => {
-        value = type.toJSON()
+        value = read(type)
         onChange()
       }
       update() // it may have changed since the first render
@@ -16,10 +18,10 @@ function jsonStore(type) {
   }
 }
 
-// The type's contents as plain JSON, updated on every change inside it.
-export function useYjsJson(type) {
-  const store = useMemo(() => jsonStore(type), [type])
-  return useSyncExternalStore(store.subscribe, store.get)
+// The type's contents, updated on every change inside it. `read` must be a constant function.
+export function useYjsJson(type, read = toJson) {
+  const { subscribe, get } = useMemo(() => store(type, read), [type, read])
+  return useSyncExternalStore(subscribe, get)
 }
 
 const clientStore = (awareness) => ({
@@ -32,7 +34,7 @@ const clientStore = (awareness) => ({
 
 // Tells whether a Yjs client is connected, so that work it started can be given up on.
 export function useIsPresent(awareness) {
-  const store = useMemo(() => clientStore(awareness), [awareness])
-  const clients = useSyncExternalStore(store.subscribe, store.get)
-  return (client) => clients.split(',').includes(String(client))
+  const { subscribe, get } = useMemo(() => clientStore(awareness), [awareness])
+  const clients = useSyncExternalStore(subscribe, get)
+  return (client) => Number.isInteger(client) && clients.split(',').includes(`${client}`)
 }

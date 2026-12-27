@@ -46,7 +46,7 @@ export default function AiCodingRound({ doc, awareness, roomId, myRole, me, kind
 const TABS = ['Task', 'Assistant', 'Interviewer']
 
 function Round({ doc, awareness, roomId, me, round, roundJson, isInterviewer, canEdit, sideContainer, onChangeProject }) {
-  const files = readFiles(useYjsJson(filesOf(doc)))
+  const files = useYjsJson(filesOf(doc), readFiles)
   const log = readLog(useYjsJson(logOf(doc)))
   const isPresent = useIsPresent(awareness)
   const runner = useProjectTests(doc, me, canEdit)

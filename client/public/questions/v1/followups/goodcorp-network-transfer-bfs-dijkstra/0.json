@@ -1,0 +1,1 @@
+"Why BFS fails on weighted Part 2 — it finalizes on first discovery (min hops, not min cost); A->B direct 10 vs A->C->B 1+1=2"

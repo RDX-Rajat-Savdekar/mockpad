@@ -11,5 +11,8 @@ export function useAiRoundStart(doc) {
     round.observe(onChange)
     return () => round.unobserve(onChange)
   }, [doc])
-  return useSyncExternalStore(subscribe, () => doc?.getMap('aiRound').get('current')?.startedAt ?? null)
+  return useSyncExternalStore(subscribe, () => {
+    const startedAt = doc?.getMap('aiRound').get('current')?.startedAt
+    return Number.isFinite(startedAt) ? startedAt : null // anyone in the room can write this
+  })
 }

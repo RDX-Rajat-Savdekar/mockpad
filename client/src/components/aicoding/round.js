@@ -10,12 +10,16 @@
 // Anyone in the room can write anything here, so everything read from it is checked.
 import * as Y from 'yjs'
 import { findProject } from '../../data/aicoding/projects.js'
+import { asText } from '../../utils/sharedValues.js'
 
 export const MAX_FILES = 25
 export const MAX_FILE_CHARS = 30_000
 export const MAX_QUESTION_CHARS = 4000
 const MAX_LOG_ENTRIES = 300
 const MAX_LOG_CHARS = 250_000
+const MAX_TESTS = 200
+const MAX_TEST_CHARS = 30_000 // all messages together
+const MAX_OUTPUT_CHARS = 6000
 
 const PATH = /^(?:[A-Za-z0-9_-]+\/){0,4}[A-Za-z0-9_-]+\.(?:py|md|txt|csv|json)$/
 export const isValidPath = (path) => typeof path === 'string' && path.length <= 80 && PATH.test(path)
@@ -24,43 +28,63 @@ export const roundOf = (doc) => doc.getMap('aiRound')
 export const filesOf = (doc) => doc.getMap('aiFiles')
 export const logOf = (doc) => doc.getArray('aiLog')
 
-const text = (value) => (typeof value === 'string' ? value : '')
+const asCount = (value) => (Number.isFinite(value) ? value : 0)
 
 export function readRound(json) {
   const project = findProject(json.current?.projectId)
   if (!project) return null
   const step = Number.isInteger(json.step) ? Math.min(Math.max(json.step, 0), project.steps.length - 1) : 0
-  const change = json.change ? { title: text(json.change.title), text: text(json.change.text) } : null
-  return { project, step, change, startedAt: Number(json.current.startedAt) || 0 }
+  const change = json.change ? { title: asText(json.change.title), text: asText(json.change.text) } : null
+  return { project, step, change, startedAt: asCount(json.current.startedAt) }
 }
 
-export function readFiles(json) {
+// Path → text. Takes the map of files itself, because only a Y.Text can be edited.
+export function readFiles(files) {
   return Object.fromEntries(
-    Object.entries(json)
-      .filter(([path, value]) => isValidPath(path) && typeof value === 'string')
+    [...files.entries()]
+      .filter(([path, value]) => isValidPath(path) && value instanceof Y.Text)
+      .map(([path, value]) => [path, value.toString()])
       .sort(([a], [b]) => a.localeCompare(b)),
   )
 }
 
 export function readLog(json) {
-  return json.filter((entry) => entry && typeof entry === 'object' && text(entry.id)).map((entry) => ({
-    ...entry,
-    name: text(entry.name) || 'Someone',
-    text: text(entry.text),
-    at: Number(entry.at) || 0,
+  return json.slice(-MAX_LOG_ENTRIES).filter((entry) => asText(entry?.id)).map((entry) => ({
+    id: entry.id,
+    type: asText(entry.type),
+    name: asText(entry.name, 'Someone'),
+    text: asText(entry.text),
+    at: asCount(entry.at),
+    // replies
+    status: asText(entry.status),
+    error: asText(entry.error),
+    client: entry.client,
+    // decisions
+    replyId: entry.replyId,
+    index: entry.index,
+    accepted: entry.accepted === true,
+    // test runs and pastes
+    outcome: asText(entry.outcome),
+    passed: asCount(entry.passed),
+    failed: asCount(entry.failed),
+    lines: asCount(entry.lines),
   }))
 }
 
+// Used on the way in as well as on the way out: the sandbox has limits too, but the
+// code it runs can break them, and the server drops anyone who sends more than 2 MB.
 export function readTests(value) {
-  if (!value || !Array.isArray(value.tests)) return null
+  if (!Array.isArray(value?.tests)) return null
+  let left = MAX_TEST_CHARS
   return {
-    outcome: text(value.outcome),
-    error: text(value.error),
-    output: text(value.output),
-    name: text(value.name) || 'Someone',
-    tests: value.tests.filter((t) => t && text(t.id)).map((t) => ({
-      id: t.id, status: text(t.status), message: text(t.message), ms: Number(t.ms) || 0,
-    })),
+    outcome: asText(value.outcome).slice(0, 20),
+    error: asText(value.error).slice(0, 300),
+    output: asText(value.output).slice(-MAX_OUTPUT_CHARS),
+    tests: value.tests.slice(0, MAX_TESTS).filter((t) => asText(t?.id)).map((t) => {
+      const message = asText(t.message).slice(0, left)
+      left -= message.length
+      return { id: t.id.slice(0, 300), status: asText(t.status).slice(0, 20), message }
+    }),
   }
 }
 
@@ -142,7 +166,7 @@ export function decideEdit(doc, { replyId, index, edit, accepted }, me) {
   const files = filesOf(doc)
   doc.transact(() => {
     if (accepted && edit) { // a closed round has no edit, only whether an idea was used
-      const place = placeEdit(readFiles(files.toJSON()), edit)
+      const place = placeEdit(readFiles(files), edit)
       if (place.problem) return
       if (place.isNew) files.set(edit.path, new Y.Text(edit.replace))
       else {
