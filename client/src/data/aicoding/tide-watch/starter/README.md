@@ -1,7 +1,6 @@
 # Tide watch
 
-Harbor staff read water levels from small stations along the coast. Each station
-sends a line of text every 10 minutes:
+Harbor staff read water levels from small stations along the coast. Each station sends a line of text every 10 minutes:
 
     station,time,level in metres
     pier,2026-03-01T06:00,1.42
