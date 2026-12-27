@@ -65,7 +65,8 @@ function scheduleCompact(docName) {
 // `ended` means on purpose or out of time, not just left empty: coming back to a room that
 // was only left empty may restore it.
 async function deleteRoom(roomName, reason, { ended = false } = {}) {
-  if (ended) endedRooms.add(roomName)
+  // Only real rooms, so requests with made-up names cannot fill the list.
+  if (ended && roomCreatedAt.has(roomName)) endedRooms.add(roomName)
   terminatedRooms.add(roomName)
   setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
 

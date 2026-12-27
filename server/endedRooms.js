@@ -17,6 +17,7 @@ function createEndedRooms(file) {
 
   return {
     add(room) {
+      for (const [name, at] of ended) if (Date.now() - at >= KEEP_MS) ended.delete(name)
       ended.delete(room)
       ended.set(room, Date.now())
       if (ended.size > MAX_ROOMS) ended.delete(ended.keys().next().value)
