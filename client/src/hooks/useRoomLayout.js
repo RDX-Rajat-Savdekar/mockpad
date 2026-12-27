@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useMediaQuery } from './useMediaQuery'
-import { BOTTOM_CLOSED, activePanel, bottomOpenForRound, parseSizes, parseView, tabForRound } from '../utils/roomLayout'
+import { BOTTOM_CLOSED, activePanel, parseSizes, parseView, tabForRound } from '../utils/roomLayout'
 
 const SIZES_KEY = 'mockpad-panel-sizes'
 const PHONE = '(max-width: 700px)' // the same width as in room.css
@@ -19,8 +19,6 @@ function setPanelOpen(panel, open, size) {
   else panel?.resize(size)
 }
 
-const isIn = (id) => (panels) => panels.some((panel) => panel.id === id)
-
 // Turns the library's percentage into pixels. The panel itself still has its old size
 // when the library reports a new layout, so it cannot be measured.
 function toPixels(groupId, share) {
@@ -31,7 +29,9 @@ function toPixels(groupId, share) {
 // Sizes are kept for every room. What is open is kept per room and tab, so a new
 // interview always starts with everything on screen.
 // `side`, `editor` and `bottom` are the panels this person can open in this round.
-export function useRoomLayout(roomId, round, { side, editor, bottom }) {
+// `areaOf(id)` says where a panel lives: 'question', 'side', 'editor' or 'bottom'.
+// `split` names the saved size of the top of the side panel: 'question' or 'task'.
+export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, split) {
   const viewKey = `mockpad-room-view-${roomId}`
   const isPhone = useMediaQuery(PHONE)
   const [view, setView] = useState(() => parseView(read('sessionStorage', viewKey)))
@@ -39,11 +39,14 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }) {
   const sizes = useRef(startSizes)
   const sideRef = useRef(null)
   const bottomRef = useRef(null)
+  const questionRef = useRef(null)
 
   const { sideOpen } = view
-  const bottomOpen = view.bottomOpen ?? bottomOpenForRound(round)
+  // Only a round that starts in the code has output to look at. Running code opens it anyway.
+  const firstTab = tabForRound(editor, round)
+  const bottomOpen = view.bottomOpen ?? firstTab === 'code'
   const sideTab = activePanel(side, view.sideTab)
-  const editorTab = activePanel(editor, view.editorTab, tabForRound(editor, round))
+  const editorTab = activePanel(editor, view.editorTab, firstTab)
   const bottomTab = activePanel(bottom, view.bottomTab)
   // A phone shows one of these at a time.
   const phoneView = activePanel([{ id: 'question' }, ...side, ...editor, ...bottom], view.phoneView)
@@ -59,8 +62,13 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }) {
     if (settled.current) setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
   }, [bottomOpen])
 
+  useEffect(() => {
+    if (settled.current) questionRef.current?.resize(`${sizes.current[split]}%`)
+  }, [split])
+
   const restore = useEffectEvent(() => {
     settled.current = true
+    questionRef.current?.resize(`${sizes.current[split]}%`)
     setPanelOpen(sideRef.current, sideOpen, sizes.current.side)
     setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
   })
@@ -97,30 +105,30 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }) {
     if (open !== bottomOpen) update({ bottomOpen: open })
   }
   function onQuestionLayout(layout) {
-    if (settled.current) saveSize('question', layout['question-panel'])
+    if (settled.current) saveSize(split, layout['question-panel'])
   }
 
   // Opens any panel by its id, wherever it lives.
   function show(id) {
-    const has = isIn(id)
+    const area = areaOf(id)
     update({
       phoneView: id,
-      ...((id === 'question' || has(side)) && { sideOpen: true }),
-      ...(has(side) && { sideTab: id }),
-      ...(has(editor) && { editorTab: id }),
-      ...(has(bottom) && { bottomOpen: true, bottomTab: id }),
+      ...(area === 'question' && { sideOpen: true }),
+      ...(area === 'side' && { sideOpen: true, sideTab: id }),
+      ...(area === 'editor' && { editorTab: id }),
+      ...(area === 'bottom' && { bottomOpen: true, bottomTab: id }),
     })
   }
 
   // Working in a tab counts as choosing it, so a change of round leaves it open.
   function keep(id) {
-    const has = isIn(id)
-    if (has(side) && view.sideTab !== id) update({ sideTab: id })
-    if (has(editor) && view.editorTab !== id) update({ editorTab: id })
+    const area = areaOf(id)
+    if (area === 'side' && view.sideTab !== id) update({ sideTab: id })
+    if (area === 'editor' && view.editorTab !== id) update({ editorTab: id })
   }
 
   return {
-    isPhone, startSizes, sideRef, bottomRef, sideOpen, bottomOpen, sideTab, editorTab, bottomTab, phoneView,
+    isPhone, startSizes, split, sideRef, bottomRef, questionRef, sideOpen, bottomOpen, sideTab, editorTab, bottomTab, phoneView,
     onSideLayout, onBottomLayout, onQuestionLayout, show,
     toggleSide: () => update({ sideOpen: !sideOpen }),
     toggleBottom: () => update({ bottomOpen: !bottomOpen }),

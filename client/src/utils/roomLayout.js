@@ -19,13 +19,15 @@ function clamp(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.round(Math.min(max, Math.max(min, value))) : fallback
 }
 
-// Pixels, except `question`, which is a percentage of the side panel.
+// Pixels, except `question` and `task`, the share of the side panel its top part gets in
+// percent. `task` is for AI rounds, where the assistant is in there and needs more.
 export function parseSizes(raw, windowWidth = 1280) {
   const saved = readObject(raw)
   return {
     side: clamp(saved.side, SIDE_MIN, 900, clamp(windowWidth * 0.27, 280, 400)),
     bottom: clamp(saved.bottom, BOTTOM_MIN, 900, 180),
     question: clamp(saved.question, 15, 85, 48),
+    task: clamp(saved.task, 15, 85, 64),
   }
 }
 
@@ -59,9 +61,4 @@ export function activePanel(panels, id, first = panels.find((panel) => !panel.qu
 // The tab a round opens on, for people who have not chosen one.
 export function tabForRound(tabs, { firstTab }) {
   return (tabs.find((tab) => (tab.opensFor ?? tab.id) === firstTab) ?? tabs[0]).id
-}
-
-// Only a round that starts in the code has output to look at. Running code opens it anyway.
-export function bottomOpenForRound({ firstTab }) {
-  return firstTab === 'code'
 }

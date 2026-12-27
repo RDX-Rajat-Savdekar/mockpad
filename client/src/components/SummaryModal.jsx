@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { findRound } from '../data/rounds'
+import { recordProject } from './aicoding/round'
+import { fenced, projectMarkdown } from '../utils/projectRecord'
 import { sharedScorecards } from '../utils/scorecard'
 import { asNote } from '../utils/sharedValues'
 import { timerElapsed } from '../utils/timer'
@@ -15,6 +17,7 @@ function formatMs(ms) {
 function buildMarkdown({ roomId, interviewType, language, sharedMap, editor, peers }) {
   const totalMs = timerElapsed(sharedMap)
   const code = editor?.getValue() ?? ''
+  const project = recordProject(sharedMap.doc)
   const notes = []
   sharedMap.forEach((value, key) => {
     const note = key.startsWith('sharedNotes-') && asNote(value)
@@ -52,15 +55,7 @@ ${participantLines || '_No participant data._'}
 
 ---
 
-## Code
-
-\`\`\`${language}
-${code || '(empty)'}
-\`\`\`
-
----
-
-${design}${scorecards}## Notes
+${project ? `${projectMarkdown(project)}\n\n---\n\n` : ''}${project && !code.trim() ? '' : `## Code\n\n${fenced(code || '(empty)', language)}\n\n---\n\n`}${design}${scorecards}## Notes
 
 ${notesSection}`.trim()
 }
@@ -215,7 +210,8 @@ const mdComponents = {
   h3: ({ children }) => <h3 style={{ fontSize: '13px', fontWeight: 'bold', color: '#7ab3f5', margin: '14px 0 6px 0' }}>{children}</h3>,
   p: ({ children }) => <p style={{ fontSize: '13px', color: '#bbb', lineHeight: '1.6', margin: '0 0 10px 0' }}>{children}</p>,
   strong: ({ children }) => <strong style={{ color: '#d4d4d4', fontWeight: 'bold' }}>{children}</strong>,
-  code: ({ inline, children }) => inline
+  // Only a fenced block ends in a line break.
+  code: ({ children }) => !String(children).endsWith('\n')
     ? <code style={{ background: '#2a2a2a', color: '#ce9178', padding: '1px 5px', borderRadius: '3px', fontSize: '12px', fontFamily: 'var(--font)' }}>{children}</code>
     : <pre style={{ background: '#141414', border: '1px solid #333', borderRadius: '6px', padding: '12px 14px', overflowX: 'auto', margin: '10px 0' }}><code style={{ color: '#d4d4d4', fontSize: '12px', fontFamily: 'var(--font)', lineHeight: '1.6' }}>{children}</code></pre>,
   hr: () => <hr style={{ border: 'none', borderTop: '1px solid #2a2a2a', margin: '16px 0' }} />,

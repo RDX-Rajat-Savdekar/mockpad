@@ -159,6 +159,29 @@ PORT=1234                              # defaults to 1234
 ADMIN_PASSKEY=<your-secret>            # ⚠️ required in production — see Security
 ```
 
+### Paid AI features
+
+Two features can use OpenAI: the voice interviewer and the assistant in AI coding rounds. Both are off by default, and rooms work without them. Set these on the server:
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `OPENAI_API_KEY` | both | The key never leaves the server. Turns on the voice interviewer, together with the access code. |
+| `AI_ACCESS_CODE` | both | At least 16 characters and different from the admin passkey, or both stay off. It is asked for in the room before anything is spent. |
+| `AI_PROVIDER` | assistant | `openai` or `claude-cli`. Off if empty. |
+| `OPENAI_MODEL` | assistant | Needed for `openai`. |
+| `OPENAI_REASONING_EFFORT` | assistant | Optional, passed on as is. |
+| `OPENAI_BASE_URL` | assistant | Optional. Must use https unless it is on this computer. |
+| `AI_ALLOWED_ORIGINS` | assistant | Sites that may use the assistant, separated by commas. Needed in production. Elsewhere it defaults to localhost. |
+| `AI_LIMIT_PERSON_HOUR`, `AI_LIMIT_ROOM_HOUR`, `AI_LIMIT_DAY` | assistant | Questions allowed. Default 30, 50 and 200 (the whole server). |
+| `AI_MAX_OUTPUT_TOKENS` | assistant | Longest answer, including reasoning. Default 3000. |
+| `CLAUDE_CLI_MODEL`, `CLAUDE_CLI_PATH` | assistant | Optional, for `claude-cli`. Default `haiku` and `claude`. |
+
+The voice interviewer allows 10 sessions a day of 20 minutes each, two at once. These limits and its allowed sites are set in `server/voice/index.js`.
+
+`claude-cli` uses the `claude` command on your own computer, without tools. It refuses to run when `NODE_ENV=production` and only answers browsers on the same computer: `AI_PROVIDER=claude-cli npm start`.
+
+Start an AI coding round from the homepage, or open a room with `?round=ai-closed` or `?round=ai-open`. To check the projects after changing one, run `PYTHON=python3 node scripts/check-ai-projects.mjs` in `client/` with pytest installed.
+
 ### Other commands
 
 ```bash

@@ -26,32 +26,34 @@ export function shortcutLabel(id, isMac) {
 
 const others = (options, current) => Object.keys(options).filter((id) => id !== current)
 
-// Everything the palette offers right now. It must never offer more than the room's
+// Everything the palette offers right now. `ownsRun` means the open tab runs its own code. It must never offer more than the room's
 // own buttons give this role. `panels` are the ones this role can open.
 export function buildCommands({
   panels,
   role, language, interviewType, hasQuestion, isRunning, timerRunning, sideOpen, bottomOpen,
+  ownsRun, canStartAi,
 }) {
   const isInterviewer = role === 'interviewer'
   return [
-    !isRunning && { id: 'run', label: 'Run code' },
-    isRunning && { id: 'stop', label: 'Stop the run' },
+    !ownsRun && !isRunning && { id: 'run', label: 'Run code' },
+    !ownsRun && isRunning && { id: 'stop', label: 'Stop the run' },
     isInterviewer && {
       id: 'choose-question',
       label: hasQuestion ? 'Change question' : 'Choose a question',
       keywords: 'choose pick problem',
     },
+    isInterviewer && canStartAi && { id: 'start-ai', label: 'Start an AI coding project', keywords: 'round assistant files tests' },
     ...panels.map(({ id, label, keywords }) => ({
       id: `show:${id}`, label: `Go to ${label.toLowerCase()}`, keywords: `show open tab switch ${keywords ?? ''}`,
     })),
     { id: 'toggle-side', label: sideOpen ? 'Hide side panel' : 'Show side panel', keywords: 'toggle sidebar' },
-    { id: 'toggle-bottom', label: bottomOpen ? 'Hide bottom panel' : 'Show bottom panel', keywords: 'toggle output' },
+    !ownsRun && { id: 'toggle-bottom', label: bottomOpen ? 'Hide bottom panel' : 'Show bottom panel', keywords: 'toggle output' },
     timerRunning
       ? { id: 'timer-pause', label: 'Pause timer', keywords: 'stop clock' }
       : { id: 'timer-start', label: 'Start timer', keywords: 'clock' },
     { id: 'timer-reset', label: 'Reset timer', keywords: 'clock' },
     { id: 'copy-link', label: 'Copy room link', keywords: 'share invite url' },
-    ...others(LANGUAGES, language).map((id) => ({
+    ...(ownsRun ? [] : others(LANGUAGES, language)).map((id) => ({
       id: `language:${id}`, label: `Change language to ${LANGUAGES[id].label}`, keywords: id,
     })),
     ...others(ROLES, role).map((id) => ({
@@ -61,7 +63,7 @@ export function buildCommands({
     ...others(INTERVIEW_TYPES, interviewType).map((id) => ({
       id: `type:${id}`, label: `Change interview type to ${INTERVIEW_TYPES[id].label}`,
     })),
-    { id: 'reset-editor', label: 'Reset editor', keywords: 'clear code' },
+    !ownsRun && { id: 'reset-editor', label: 'Reset editor', keywords: 'clear code' },
     { id: 'voice', label: 'Open voice interviewer', keywords: 'ai call speak talk bubble' },
     { id: 'save-copy', label: 'Save a copy to History', keywords: 'keep download session' },
     { id: 'summary', label: 'Open summary', keywords: 'export download markdown' },

@@ -134,6 +134,10 @@
 .room-body { position: relative; display: flex; flex: 1; min-height: 0; }
 #workbench { flex: 1; min-width: 0; }
 
+/* The open tab brings its own results, so there is nothing for the bottom panel to show. */
+[data-owns-run] :is(#bottom-panel, #bottom-divider) { display: none; }
+[data-owns-run] #center-panel { flex: 1 1 100% !important; }
+
 .divider-column, .divider-row { background: var(--border-subtle); transition: background 0.15s; }
 .divider-column { width: 3px; }
 .divider-row { height: 3px; }
@@ -385,11 +389,12 @@
   .activity-bar, .fold-button, .room-body [data-separator], .side-panel .tab-row, .tab-row-small { display: none; }
   #side-panel, #center-column, #question-panel, #lower-panel, #center-panel, #bottom-panel { flex: 1 1 100% !important; }
   [data-phone-area='question'] :is(#center-column, #lower-panel),
-  [data-phone-area='lower'] :is(#center-column, #question-panel),
-  [data-phone-area='center'] :is(#side-panel, #bottom-panel),
+  [data-phone-area='side'] :is(#center-column, #question-panel),
+  [data-phone-area='editor'] :is(#side-panel, #bottom-panel),
   [data-phone-area='bottom'] :is(#side-panel, #center-panel) { display: none !important; }
-  [data-phone-area='center'] .tab-list { display: none; }
+  [data-phone-area='editor'] .tab-list { display: none; }
   .run-actions { flex: 1; justify-content: flex-end; }
+  [data-owns-run] #center-column .tab-row { display: none; }
 
   .status-bar { flex-wrap: wrap; justify-content: space-between; }
   .status-bar > * { min-height: 30px; }
@@ -400,3 +405,6 @@
 @media (prefers-reduced-motion: reduce) {
   .room *, .room *::before, .room *::after { animation: none !important; transition: none !important; }
 }
+
+/* Before a project is chosen in an AI round. */
+.question-empty { padding: var(--space-3); color: var(--text-muted); font-size: var(--text-sm); line-height: 1.6; }

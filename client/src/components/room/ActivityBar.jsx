@@ -1,12 +1,11 @@
 import Icon from './Icon'
 
-const QUESTION = { id: 'question', label: 'Question', icon: 'question' }
-
 // An icon is lit while its section is on screen, and clicking a lit one hides the panel.
-export default function ActivityBar({ panels, layout, onSummary, onHelp, shortcut }) {
+// `top` is the section above the tabs: { id: 'question', label, icon }.
+export default function ActivityBar({ top, panels, layout, onSummary, onHelp, shortcut }) {
   return (
     <nav className="activity-bar" aria-label="Side panel">
-      {[QUESTION, ...panels].map(({ id, label, icon }) => {
+      {[top, ...panels].map(({ id, label, icon }) => {
         const lit = layout.sideOpen && (id === 'question' || id === layout.sideTab)
         return (
           <button

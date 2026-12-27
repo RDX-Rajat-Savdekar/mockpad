@@ -17,8 +17,9 @@ function questionText({ title, prompt, examples, constraints }) {
 }
 
 // `room` holds everything the interviewer is told: { yText, language, interviewType, round,
-// question }. The guide, scorecard, stories and notes are never passed in.
-export function useVoiceCall({ yText, language, interviewType, round, question }, bubbleRef) {
+// question, task }. `task` stands in for the question in an AI round, where `yText` is the
+// open file. The guide, scorecard, stories, notes and reference solutions are never passed in.
+export function useVoiceCall({ yText, language, interviewType, round, question, task }, bubbleRef) {
   const [call] = useState(createCall)
   const state = useSyncExternalStore(call.subscribe, call.getState)
   const inCall = state.phase === 'live' || state.phase === 'starting'
@@ -30,16 +31,16 @@ export function useVoiceCall({ yText, language, interviewType, round, question }
 
   useEffect(() => {
     const update = () => call.updateRoom(() => ({
-      code: yText.toString().slice(0, MAX_CODE),
+      code: yText?.toString().slice(0, MAX_CODE) ?? '',
       language,
       interviewType,
       round,
-      question: question ? questionText(question) : '',
+      question: task?.slice(0, MAX_QUESTION) ?? (question ? questionText(question) : ''),
     }))
     update()
-    yText.observe(update)
-    return () => yText.unobserve(update)
-  }, [call, yText, language, interviewType, round, question])
+    yText?.observe(update)
+    return () => yText?.unobserve(update)
+  }, [call, yText, language, interviewType, round, question, task])
 
   // Typing or drawing anywhere in the room means the person is busy, not stuck.
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useEffectEvent, useRef, lazy, Suspense } from 'rea
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group, Separator } from 'react-resizable-panels'
 import { INTERVIEW_TYPES, LANGUAGES } from '../data/roomOptions'
+import { useAiRoundStart } from '../hooks/useAiRoundStart'
 import { useCodeRunner } from '../hooks/useCodeRunner'
 import { useOthersScorecards } from '../hooks/useOthersScorecards'
 import { useRoomLayout } from '../hooks/useRoomLayout'
@@ -14,6 +15,8 @@ import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../u
 import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
 import { buildSession, saveSession } from '../utils/sessions'
 import { pauseTimer, resetTimer, startTimer } from '../utils/timer'
+import { findProject } from '../data/aicoding/projects'
+import { recordProject } from '../components/aicoding/round'
 import { asColor, asRole, asRoles, asText, withClaim } from '../utils/sharedValues'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
@@ -42,12 +45,8 @@ const LANGUAGE_IDS = Object.keys(LANGUAGES)
 const TYPE_IDS = Object.keys(INTERVIEW_TYPES)
 const SUMMARY_LOADING = { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgb(0 0 0 / 0.75)', color: '#fff' }
 
-// Which part of the room a phone shows. room.css hides the others.
-function phoneArea({ editor, bottom }, id) {
-  if (id === 'question') return 'question'
-  if (editor.some((panel) => panel.id === id)) return 'center'
-  return bottom.some((panel) => panel.id === id) ? 'bottom' : 'lower'
-}
+const AREAS = { side: SIDE_PANELS, editor: CENTER_TABS, bottom: BOTTOM_PANELS }
+const areaOf = (id) => Object.keys(AREAS).find((area) => AREAS[area].some((panel) => panel.id === id)) ?? 'question'
 
 const MY_ID = getUserId()
 
@@ -93,8 +92,18 @@ export default function Room() {
   })
   const feedback = useOthersScorecards(sharedMap, MY_ID)
 
+  // ── AI coding rounds ──
+  const aiStart = useAiRoundStart(doc) // when the project was started, or null
+  const [aiSeen, setAiSeen] = useState() // the last one this page followed; undefined at first
+  const [aiWanted, setAiWanted] = useState(false) // the interviewer is choosing a project
+  const [aiContainer, setAiContainer] = useState(null) // where the project's side panels go
+  const [aiView, setAiView] = useState(null) // the task and the file open here
+  // The project's panels take the place of the question for as long as its round lasts.
+  const aiRound = chosen && round.tools.includes('ai')
+  const aiSide = aiRound && aiStart !== null
+
   const isInterviewer = myRole === 'interviewer'
-  const roomState = { round, feedback }
+  const roomState = { round, feedback, aiRound, aiStart, aiWanted, aiSide }
   const feedbackText = JSON.stringify(feedback)
   const isNew = (panel) => panel.id === 'feedback' && seenFeedback !== feedbackText // until this person opens it
   const panels = {
@@ -102,13 +111,21 @@ export default function Room() {
     editor: panelsFor(CENTER_TABS, myRole, roomState),
     bottom: panelsFor(BOTTOM_PANELS, myRole, roomState),
   }
-  const layout = useRoomLayout(roomId, round, panels)
+  const layout = useRoomLayout(roomId, round, panels, areaOf, aiSide ? 'task' : 'question')
+  const { ownsRun } = panels.editor.find((panel) => panel.id === layout.editorTab)
+  const top = aiRound ? { id: 'question', label: 'Task', icon: 'question' } : { id: 'question', label: 'Question', icon: 'question' }
   if (joined && !openedTabs.includes(layout.editorTab)) setOpenedTabs([...openedTabs, layout.editorTab])
+  if (joined && aiStart && !openedTabs.includes('ai')) setOpenedTabs([...openedTabs, 'ai'])
+  // Everyone moves to the project when it starts. After a reload it is not news.
+  if (joined && aiSeen !== aiStart) {
+    setAiSeen(aiStart)
+    if (aiStart && aiSeen !== undefined) layout.show('ai')
+  }
 
   if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
 
   function takeCopy() {
-    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question })
+    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc) })
   }
 
   // The room is gone from the server, but this page still holds its contents. Keep them.
@@ -327,7 +344,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!joined) return // the first sync is what was there already, not news
     const { changes: { keys }, transaction: { local } } = event
     if (keys.has('output') && sharedMap.get('output') === 'Running...') layout.show('output')
-    if (keys.has('questionId') || (keys.has('questionFollowUps') && !local)) layout.show('question')
+    if ((keys.has('questionId') && sharedMap.has('questionId')) || (keys.has('questionFollowUps') && !local)) layout.show('question')
     // It gets a tab, but does not take over from what the person is doing.
     if (!local && feedback.length < sharedScorecards(sharedMap).filter((card) => card.userId !== MY_ID).length) {
       showToast('New feedback was shared. It is in the side panel.', 6000)
@@ -473,6 +490,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         layout.show(value)
         if (value === 'code') setTimeout(() => editor?.focus())
       },
+      'start-ai': () => {
+        setAiWanted(true)
+        layout.show('ai')
+      },
       'toggle-side': layout.toggleSide,
       'toggle-bottom': layout.toggleBottom,
       'timer-start': () => startTimer(sharedMap),
@@ -501,6 +522,8 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!id || !joined) return
     // Here it finishes the text being written.
     if (id === 'run' && event.target.closest?.('.excalidraw')) return
+    // The project's editor runs its tests with this.
+    if (id === 'run' && ownsRun) return
     event.preventDefault()
     event.stopPropagation()
     if (event.repeat) return
@@ -508,6 +531,8 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       if (id === 'palette') setShowPalette(false)
     } else if (confirming || picking || showTips || showFeatures || showSummary) {
       // A dialog is open, and it comes first.
+    } else if (id === 'toggle-bottom' && ownsRun) {
+      // It is not on screen.
     } else if (id === 'palette') setShowPalette(true)
     else runCommand(id)
   })
@@ -545,11 +570,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
   // Everything a panel in components/room/panels.jsx can use.
   const room = {
-    doc, awareness, sharedMap, yText, editor, roomId, userId: MY_ID, userName: MY_NAME,
+    doc, awareness, sharedMap, yText, editor, roomId, userId: MY_ID, userName: MY_NAME, me: { id: MY_ID, name: MY_NAME },
     round, question, feedback, whiteboardApi: wbApi,
     role: myRole, isInterviewer, people: peers, interviewType, language,
     output: shownOutput, isRunning, run: handleRun, stop: stopRun,
     reset: () => setConfirming({ action: 'reset' }),
+    aiRound, aiSide, aiContainer, setAiContainer, onAiView: setAiView,
     chooseQuestion: () => setPicking(true),
     insertCode: handleInsertCode,
     onEditorMount: handleMount,
@@ -570,6 +596,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
       <TitleBar
         sharedMap={sharedMap}
+        project={aiSide ? findProject(doc.getMap('aiRound').get('current')?.projectId)?.title : undefined}
         people={peers}
         isInterviewer={isInterviewer}
         linkCopied={linkCopied}
@@ -578,10 +605,11 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         onOpenPalette={() => setShowPalette(true)}
         paletteShortcut={shortcut('palette')}
       />
-      <PhoneNav panels={panels} active={layout.phoneView} onSelect={layout.show} />
+      <PhoneNav top={top} panels={ownsRun ? { ...panels, bottom: [] } : panels} active={layout.phoneView} onSelect={layout.show} />
 
-      <div className="room-body" data-phone-area={phoneArea(panels, layout.phoneView)}>
+      <div className="room-body" data-phone-area={areaOf(layout.phoneView)} data-owns-run={ownsRun}>
         <ActivityBar
+          top={top}
           panels={panels.side}
           layout={layout}
           onSummary={handleOpenSummary}
@@ -625,7 +653,9 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         <VoiceBubble
           open={voiceOpen}
           onOpenChange={setVoiceOpen}
-          room={{ yText, language, interviewType, round: round.id, question }}
+          room={aiSide && aiView
+            ? { yText: aiView.yText, language: 'python', interviewType, round: round.id, task: `${aiView.task}\nOpen file: ${aiView.path ?? 'none'}` }
+            : { yText, language, interviewType, round: round.id, question }}
         />
       </div>
 
@@ -641,7 +671,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         onSaveCopy={handleSaveCopy}
         interviewType={interviewType}
         onType={handleTypeChange}
-        language={language}
+        language={ownsRun ? null : language}
         onLanguage={handleLanguageChange}
       />
 
@@ -650,7 +680,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       {showPalette && (
         <CommandPalette
           commands={buildCommands({
-            panels: [{ id: 'question', label: 'Question', keywords: 'problem prompt' }, ...panels.side, ...panels.editor, ...panels.bottom],
+            panels: [{ ...top, keywords: 'problem prompt' }, ...panels.side, ...panels.editor, ...(ownsRun ? [] : panels.bottom)],
             role: myRole,
             language,
             interviewType,
@@ -659,6 +689,8 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             timerRunning: Boolean(sharedMap.get('timerRunning')),
             sideOpen: layout.sideOpen,
             bottomOpen: layout.bottomOpen,
+            ownsRun,
+            canStartAi: aiStart === null,
           })}
           isMac={IS_MAC}
           onRun={(id) => {
@@ -676,7 +708,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       {confirming?.action === 'end' && (
         <ConfirmDialog
           title="End this interview?"
-          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps the code, requirements and shared scorecards in its history. The whiteboard and notes are not kept, so open Summary first if you want them.`}
+          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps the code or project, requirements and shared scorecards in its history. The whiteboard and notes are not kept, so open Summary first if you want them.`}
           confirmLabel="End interview"
           onConfirm={handleEndRoom}
           onCancel={() => setConfirming(null)}

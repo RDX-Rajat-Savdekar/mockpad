@@ -1,6 +1,7 @@
 const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
+const { accessCodeProblem } = require('../accessCode')
 const { createRealtimeCall } = require('./realtime')
 
 const VOICE_PATH = '/api/voice'
@@ -37,11 +38,13 @@ function createDailyLimit(file, limit) {
   }
 }
 
-// The hosted voice interviewer. It spends money, so it stays off unless both
-// OPENAI_API_KEY and AI_ACCESS_CODE are set, and the key never leaves this process.
+// The hosted voice interviewer. It spends money, so it stays off without both
+// OPENAI_API_KEY and an AI_ACCESS_CODE that is hard to guess, and the key never leaves this process.
 function createVoice({ env = process.env, dataDir, sessionMs = SESSION_MINUTES * 60 * 1000, url, silenceMs }) {
   const key = env.OPENAI_API_KEY
   const accessCode = env.AI_ACCESS_CODE
+  const off = key ? accessCodeProblem(env) : 'OPENAI_API_KEY is not set'
+  console.log(off ? `[voice] off: ${off}` : '[voice] on')
   const daily = createDailyLimit(path.join(dataDir, 'voice-sessions.json'), SESSIONS_PER_DAY)
   const origins = env.NODE_ENV === 'production' ? ORIGINS : [...ORIGINS, ...DEV_ORIGINS]
   let waiting = 0
@@ -53,7 +56,7 @@ function createVoice({ env = process.env, dataDir, sessionMs = SESSION_MINUTES *
       return
     }
     const send = (message) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(message))
-    if (!key || !accessCode || waiting >= MAX_WAITING) {
+    if (off || waiting >= MAX_WAITING) {
       send({ type: 'status', state: 'unavailable' })
       ws.close()
       return
