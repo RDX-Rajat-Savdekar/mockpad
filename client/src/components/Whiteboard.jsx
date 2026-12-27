@@ -1,18 +1,10 @@
-import { useEffect, useRef, useCallback } from 'react'
-import { Excalidraw } from '@excalidraw/excalidraw'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { CaptureUpdateAction, Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
+import { mergeElements, throttle, writeElements } from '../utils/whiteboardSync'
 
-// Excalidraw stores freedraw pressures as Float32Array internally.
-// JSON.stringify converts it to a plain Array, which Excalidraw can't render
-// correctly — the stroke collapses to a dot. This restores the typed array.
-function restoreElements(elements) {
-  return elements.map(el => {
-    if (el.type === 'freedraw' && Array.isArray(el.pressures)) {
-      return { ...el, pressures: Float32Array.from(el.pressures) }
-    }
-    return el
-  })
-}
+const ELEMENT_SYNC_MS = 150
+const POINTER_SYNC_MS = 50
 
 const SYSTEM_DESIGN_DEFAULTS = {
   viewBackgroundColor: '#1e1f26',   // dark grey-blue canvas
@@ -28,57 +20,59 @@ const SYSTEM_DESIGN_DEFAULTS = {
 }
 
 export default function Whiteboard({ doc, awareness, onApi }) {
-  const apiRef      = useRef(null)
-  // isLocalRef: set true synchronously around wbMap.set() calls we initiate,
-  // so the observer can skip them without ever calling updateScene mid-stroke.
-  const isLocalRef  = useRef(false)
-  // isRemoteRef: set true while updateScene() runs from a remote change,
-  // so handleChange doesn't echo it back to Yjs.
-  const isRemoteRef = useRef(false)
-  const wbMap       = doc.getMap('whiteboard')
+  const apiRef          = useRef(null)
+  const cursorButtonRef = useRef('up')
+  const elementMap      = doc.getMap('whiteboardElements')
 
-  const lastElementsStrRef = useRef('')
-  const throttleTimerRef = useRef(null)
-  const pendingElementsRef = useRef(null)
+  const pushElements = useMemo(
+    () => throttle((elements) => writeElements(elementMap, elements), ELEMENT_SYNC_MS),
+    [elementMap],
+  )
+  const pushPointer = useMemo(
+    () => throttle((pointer) => awareness.setLocalStateField('wbPointer', pointer), POINTER_SYNC_MS),
+    [awareness],
+  )
 
-  // Called when Excalidraw is ready — apply defaults and hydrate elements
+  const pullElements = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return
+    const elements = mergeElements(elementMap, api.getSceneElementsIncludingDeleted(), api.getAppState())
+    // NEVER keeps other people's work out of this person's undo history
+    if (elements) api.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER })
+  }, [elementMap])
+
   const onApiReady = useCallback((api) => {
     apiRef.current = api
     onApi?.(api)
     // updateScene appState overrides any localStorage-cached state
     api.updateScene({ appState: SYSTEM_DESIGN_DEFAULTS })
-    const raw = wbMap.get('elements')
-    if (raw) {
-      lastElementsStrRef.current = raw
-      try { api.updateScene({ elements: restoreElements(JSON.parse(raw)) }) } catch { /* ignore a malformed snapshot */ }
-    }
-  }, [wbMap, onApi])
+  }, [onApi])
+
+  // Rooms opened before elements were stored one by one hold the drawing as one string
+  useEffect(() => {
+    const raw = doc.getMap('whiteboard').get('elements')
+    if (!raw || elementMap.size > 0) return
+    try { writeElements(elementMap, JSON.parse(raw)) } catch { /* ignore a malformed snapshot */ }
+    pullElements()
+  }, [doc, elementMap, pullElements])
 
   // ── Yjs → Excalidraw (remote changes only) ────────────
   useEffect(() => {
-    function onMapChange() {
-      // isLocalRef is set synchronously around every wbMap.set() we do,
-      // so this check reliably skips our own writes without event.transaction.local
-      if (isLocalRef.current) return
-      const api = apiRef.current
-      if (!api) return
-      const raw = wbMap.get('elements')
-      if (!raw) return
-      lastElementsStrRef.current = raw // update last elements string to match remote
-      isRemoteRef.current = true
-      try {
-        api.updateScene({ elements: restoreElements(JSON.parse(raw)) })
-      } catch { /* ignore a malformed snapshot */ }
-      // onChange fires synchronously inside updateScene, so reset on next microtask
-      Promise.resolve().then(() => { isRemoteRef.current = false })
+    function onElementsChange(event) {
+      if (event.transaction.local) return
+      pullElements()
+      // Writes back anything an older concurrent update replaced
+      if (apiRef.current) pushElements(apiRef.current.getSceneElementsIncludingDeleted())
     }
+    elementMap.observe(onElementsChange)
+    return () => elementMap.unobserve(onElementsChange)
+  }, [elementMap, pullElements, pushElements])
 
-    wbMap.observe(onMapChange)
-    return () => {
-      wbMap.unobserve(onMapChange)
-      if (throttleTimerRef.current) clearInterval(throttleTimerRef.current)
-    }
-  }, [wbMap])
+  // A layout effect, because useYjs closes the connection in a passive effect cleanup
+  useLayoutEffect(() => () => {
+    pushElements.flush()
+    pushPointer.flush()
+  }, [pushElements, pushPointer])
 
   // ── awareness → Excalidraw collaborator cursors ───────
   useEffect(() => {
@@ -104,44 +98,19 @@ export default function Whiteboard({ doc, awareness, onApi }) {
     return () => awareness.off('change', onAwarenessChange)
   }, [awareness, doc])
 
-  const syncToYjs = useCallback((elements) => {
-    const serialized = JSON.stringify(elements)
-    if (serialized === lastElementsStrRef.current) return
-    lastElementsStrRef.current = serialized
-    isLocalRef.current = true
-    wbMap.set('elements', serialized)
-    isLocalRef.current = false
-  }, [wbMap])
-
   // ── Excalidraw → Yjs ──────────────────────────────────
-  const handleChange = useCallback((elements) => {
-    if (isRemoteRef.current) return
+  // Excalidraw empties the scene while it initialises, so the shared drawing is merged
+  // here too. An element missing from the scene never counts as deleted.
+  const handleChange = useCallback((elements, appState) => {
+    pullElements()
+    pushElements(elements)
+    // A finished stroke goes out at once: useYjs disconnects before anything here can
+    // run when the tab closes, so a change still waiting then would be lost.
+    if (cursorButtonRef.current === 'down' && appState.cursorButton === 'up') pushElements.flush()
+    cursorButtonRef.current = appState.cursorButton
+  }, [pullElements, pushElements])
 
-    const serialized = JSON.stringify(elements)
-    if (serialized === lastElementsStrRef.current) return
-
-    pendingElementsRef.current = elements
-
-    if (!throttleTimerRef.current) {
-      // Sync leading edge immediately
-      syncToYjs(elements)
-      pendingElementsRef.current = null
-
-      throttleTimerRef.current = setInterval(() => {
-        if (pendingElementsRef.current) {
-          syncToYjs(pendingElementsRef.current)
-          pendingElementsRef.current = null
-        } else {
-          clearInterval(throttleTimerRef.current)
-          throttleTimerRef.current = null
-        }
-      }, 150)
-    }
-  }, [syncToYjs])
-
-  const handlePointerUpdate = useCallback(({ pointer }) => {
-    awareness.setLocalStateField('wbPointer', pointer)
-  }, [awareness])
+  const handlePointerUpdate = useCallback(({ pointer }) => pushPointer(pointer), [pushPointer])
 
   return (
     <div style={{ height: '100%', width: '100%' }}>
