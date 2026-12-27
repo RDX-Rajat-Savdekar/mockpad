@@ -50,7 +50,7 @@ export default function Whiteboard({ doc, awareness, onApi }) {
     const raw = wbMap.get('elements')
     if (raw) {
       lastElementsStrRef.current = raw
-      try { api.updateScene({ elements: restoreElements(JSON.parse(raw)) }) } catch {}
+      try { api.updateScene({ elements: restoreElements(JSON.parse(raw)) }) } catch { /* ignore a malformed snapshot */ }
     }
   }, [wbMap, onApi])
 
@@ -68,7 +68,7 @@ export default function Whiteboard({ doc, awareness, onApi }) {
       isRemoteRef.current = true
       try {
         api.updateScene({ elements: restoreElements(JSON.parse(raw)) })
-      } catch {}
+      } catch { /* ignore a malformed snapshot */ }
       // onChange fires synchronously inside updateScene, so reset on next microtask
       Promise.resolve().then(() => { isRemoteRef.current = false })
     }

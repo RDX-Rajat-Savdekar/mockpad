@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-
-const WS_SERVER = import.meta.env.VITE_WS_SERVER ?? 'ws://localhost:1234'
-const API_BASE = WS_SERVER.replace('wss://', 'https://').replace('ws://', 'http://')
+import TelemetryPanel from '../components/TelemetryPanel'
+import { API_BASE } from '../utils/server'
 
 export default function Admin() {
   const [stats, setStats] = useState(null)
@@ -183,6 +182,8 @@ export default function Admin() {
         </div>
       </div>
 
+      <TelemetryPanel passkey={passkey} />
+
       {/* Rooms Table Section */}
       <section style={styles.section}>
         <div style={styles.sectionHeader}>
@@ -252,7 +253,8 @@ const styles = {
     padding: '40px',
     maxWidth: '1200px',
     margin: '0 auto',
-    minHeight: '100vh',
+    height: '100vh',
+    overflowY: 'auto', // the body never scrolls, so long pages scroll here
     background: '#141416',
     color: '#E6E8EA',
     fontFamily: 'system-ui, -apple-system, sans-serif',

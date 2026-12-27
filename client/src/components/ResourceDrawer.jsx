@@ -4,7 +4,6 @@ import { RESOURCES } from '../data/resources'
 export default function ResourceDrawer({ open, onClose, interviewType, onInsertCode }) {
   const [activeType, setActiveType] = useState(interviewType)
   const [expandedPattern, setExpandedPattern] = useState(null)
-  const [expandedCategory, setExpandedCategory] = useState(null)
   const [checkedItems, setCheckedItems] = useState({})
 
   // Sync active type when the room's interview type changes
