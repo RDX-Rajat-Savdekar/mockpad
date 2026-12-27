@@ -265,7 +265,13 @@ const wss = new WebSocketServer({
 })
 
 wss.on('connection', (ws, req) => {
-  const roomName = decodeURIComponent((req.url || '/').slice(1).split('?')[0] || 'default')
+  let roomName
+  try {
+    roomName = decodeURIComponent((req.url || '/').slice(1).split('?')[0] || 'default')
+  } catch {
+    ws.close(1008, 'invalid room name')
+    return
+  }
 
   if (terminatedRooms.has(roomName)) {
     ws.close(4000, 'room terminated')
@@ -296,7 +302,7 @@ wss.on('connection', (ws, req) => {
   if (!roomConnections.has(roomName)) roomConnections.set(roomName, new Set())
   roomConnections.get(roomName).add(ws)
   telemetry.count('room_joined')
-  telemetry.peak('rooms', roomConnections.size)
+  telemetry.peak('rooms', [...roomConnections.values()].filter((conns) => conns.size > 0).length)
   telemetry.peak('connections', totalConnections())
   clearTimeout(inactivityTimers.get(roomName))
 
