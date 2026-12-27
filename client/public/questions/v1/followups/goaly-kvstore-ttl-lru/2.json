@@ -1,0 +1,1 @@
+"Thread safety for multi-threaded use — guard state with threading.RLock (reentrant so put() can call cleanup())"
