@@ -85,6 +85,9 @@ export default function Room() {
   )
   const sharedMap = doc ? doc.getMap('shared') : null
   const interviewerKey = `mockpad-interviewer-${roomId}`
+  // Read once: this tab writes its own ID there as soon as it claims the role, but someone
+  // joining at the same moment can undo that claim, and the next one still needs the old ID.
+  const [myOldId] = useState(() => readText(interviewerKey))
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
   const { round, question, chosen } = useRound({
@@ -130,19 +133,20 @@ export default function Room() {
 
   // The room is gone from the server, but this page still holds its contents. Keep them.
   const leftRef = useRef(false)
-  const leaveEndedRoom = useEffectEvent((notice, options) => {
+  function leaveNow() {
     if (leftRef.current) return
     leftRef.current = true
     const session = doc && takeCopy()
     const problem = session && saveSession(session)
     if (session && !problem) clearDrafts(roomId)
-    navigate('/', { ...options, state: { notice, savedCopy: Boolean(session) && !problem, unsaved: problem ? session : undefined } })
-  })
+    navigate('/', { replace: true, state: { notice: 'The interview has ended and its room was deleted.', savedCopy: Boolean(session) && !problem, unsaved: problem ? session : undefined } })
+  }
+  const leaveEndedRoom = useEffectEvent(leaveNow)
   useEffect(() => { clearDrafts() }, [])
 
   useEffect(() => {
     function handleTerminated() {
-      leaveEndedRoom('That room was closed.', { replace: true })
+      leaveEndedRoom()
     }
     window.addEventListener('mockpad-room-terminated', handleTerminated)
     return () => window.removeEventListener('mockpad-room-terminated', handleTerminated)
@@ -237,13 +241,12 @@ export default function Room() {
       const saved = asRoles(sharedMap.get('roles'))
       if (saved[MY_ID]) return
       const present = new Set([...awareness.getStates().values()].map(({ user }) => user?.userId))
-      const myOldId = readText(interviewerKey)
       sharedMap.set('roles', withClaim(saved, MY_ID, present, myOldId))
     }
     sharedMap.observe(claim)
     claim()
     return () => sharedMap.unobserve(claim)
-  }, [synced, sharedMap, awareness, interviewerKey])
+  }, [synced, sharedMap, awareness, myOldId])
 
   // Shared defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
@@ -328,17 +331,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 
-  // Redirect everyone when room is ended
-  useEffect(() => {
-    if (!sharedMap) return undefined
-    function onMapChange(event) {
-      if (!event.changes.keys.has('roomEnded')) return
-      if (sharedMap.get('roomEnded')) leaveEndedRoom('The interview has ended and its room was deleted.')
-    }
-    sharedMap.observe(onMapChange)
-    return () => sharedMap.unobserve(onMapChange)
-  }, [sharedMap])
-
   // Brings forward what just changed, for everyone in the room.
   const onSharedChange = useEffectEvent((event) => {
     if (!joined) return // the first sync is what was there already, not news
@@ -378,18 +370,18 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   async function handleEndRoom() {
     const httpBase = wsServer.replace('wss://', 'https://').replace('ws://', 'http://')
     try {
-      await fetch(`${httpBase}/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      const res = await fetch(`${httpBase}/end-room`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId }),
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!res.ok) throw new Error(`end-room answered ${res.status}`)
+      leaveNow()
     } catch {
       setConfirming(null)
-      showToast('You are offline, so the interview is still open. Reconnect, then end it.')
-      return
+      showToast('The interview could not be ended, so it is still open. Check your connection and try again.', 6000)
     }
-    sharedMap?.set('roomEnded', true)
-    await fetch(`${httpBase}/end-room`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roomId }),
-    }).catch(() => {})
   }
 
   function handleLanguageChange(lang) {

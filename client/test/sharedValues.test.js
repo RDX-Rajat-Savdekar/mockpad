@@ -36,7 +36,7 @@ test('only complete whiteboard elements are drawn', () => {
   assert.ok(isDrawable(box, 'a'))
   assert.ok(isDrawable({ ...box, type: 'arrow', points: [[0, 0], [5, 5]] }, 'a'))
   for (const bad of [null, 'x', {}, { ...box, id: 'b' }, { ...box, x: null }, { ...box, type: 'nope' }, { ...box, groupIds: null },
-    { ...box, type: 'arrow' }, { ...box, type: 'freedraw', points: [null] }, { ...box, type: 'text', text: {} }]) {
+    { ...box, type: 'arrow' }, { ...box, type: 'freedraw', points: [null] }, { ...box, type: 'text', text: {} }, { ...box, type: 'line', points: [] }, { ...box, type: 'frame', name: {} }]) {
     assert.ok(!isDrawable(bad, 'a'), JSON.stringify(bad))
   }
 })
