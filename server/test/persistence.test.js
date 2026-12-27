@@ -123,3 +123,20 @@ test('a malformed room address is refused instead of left open', async () => {
   const [code] = await once(ws, 'close', { signal: AbortSignal.timeout(2000) })
   assert.strictEqual(code, 1008)
 })
+
+test('a restart does not let someone bring an ended room back', async () => {
+  await fetch(`${BASE}/end-room`, { method: 'POST', body: JSON.stringify({ roomId: 'ended' }) })
+  await stopServer()
+  await startServer()
+  const ws = new WebSocket(`ws://localhost:${PORT}/ended?joinedMsAgo=60000`)
+  assert.strictEqual((await once(ws, 'close'))[0], 4000)
+  const { doc, provider } = await join('ended') // a fresh visit is fine
+  assert.strictEqual(doc.getText('monaco').toString(), '')
+  provider.destroy()
+  doc.destroy()
+})
+
+test('an oversized request to end a room is cut off', async () => {
+  await assert.rejects(fetch(`${BASE}/end-room`, { method: 'POST', body: 'x'.repeat(1024 * 1024) }))
+  assert.strictEqual((await fetch(`${BASE}/health`)).status, 200)
+})

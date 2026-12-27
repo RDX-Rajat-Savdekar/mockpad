@@ -176,7 +176,7 @@ Two features can use OpenAI: the voice interviewer and the assistant in AI codin
 | `AI_MAX_OUTPUT_TOKENS` | assistant | Longest answer, including reasoning. Default 3000. |
 | `CLAUDE_CLI_MODEL`, `CLAUDE_CLI_PATH` | assistant | Optional, for `claude-cli`. Default `haiku` and `claude`. |
 
-In production, put these in `mockpad.env` in the home folder of the user who runs pm2, one `NAME=value` per line, readable only by that user (`chmod 600`). Every deploy reads it again. Never commit it.
+In production, put these in `mockpad.env` in the home folder of the user who runs pm2, one `NAME=value` per line without quotes, readable only by that user (`chmod 600`). Every deploy reads it again. Never commit it.
 
 The voice interviewer allows 10 sessions a day of 20 minutes each, two at once. These limits and its allowed sites are set in `server/voice/index.js`.
 
