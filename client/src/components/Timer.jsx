@@ -299,7 +299,7 @@ const styles = {
   digits: {
     display: 'flex',
     alignItems: 'baseline',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     fontSize: '14px',
     fontWeight: 'bold',
     letterSpacing: '0.05em',
@@ -316,7 +316,7 @@ const styles = {
     border: 'none',
     borderBottom: '1px solid #569cd6',
     color: '#d4d4d4',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     fontSize: '13px',
     fontWeight: 'bold',
     width: '58px',

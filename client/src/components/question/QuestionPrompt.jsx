@@ -80,7 +80,7 @@ const styles = {
   },
   primaryBtn: {
     background: '#1a3a5c', border: '1px solid #4a8abf', borderRadius: '4px', color: '#9cc8f8',
-    fontSize: '12px', fontWeight: 'bold', fontFamily: 'monospace', padding: '4px 10px', cursor: 'pointer',
+    fontSize: '12px', fontWeight: 'bold', fontFamily: 'var(--font)', padding: '4px 10px', cursor: 'pointer',
   },
   title: { fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0', overflowWrap: 'anywhere' },
   meta: { fontSize: '11px', color: '#aaa', margin: '2px 0 10px' },

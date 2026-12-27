@@ -183,12 +183,12 @@ const styles = {
   tabName: {
     fontSize: '12px',
     color: '#ccc',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   tabRole: {
     fontSize: '10px',
     fontWeight: 'bold',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   },
   sharedDot: {
     width: '5px',
@@ -208,7 +208,7 @@ const styles = {
     padding: '2px 8px',
     cursor: 'pointer',
     flexShrink: 0,
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
   }),
   textarea: {
     flex: 1,
@@ -218,7 +218,7 @@ const styles = {
     resize: 'none',
     padding: '10px 12px',
     fontSize: '12px',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     outline: 'none',
     lineHeight: '1.5',
   },
@@ -231,7 +231,7 @@ const styles = {
     background: '#181818',
     overflow: 'auto',
     whiteSpace: 'pre-wrap',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     lineHeight: '1.5',
   },
 }

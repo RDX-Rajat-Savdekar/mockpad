@@ -39,7 +39,7 @@ const styles = {
     fontSize: '36px',
     fontWeight: '700',
     color: '#ffffff',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     letterSpacing: '0.02em',
   },
 }

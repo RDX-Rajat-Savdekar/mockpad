@@ -44,6 +44,6 @@ export default function QuestionPane({ sharedMap, yText, myRole, output, childre
 const styles = {
   changeBtn: {
     background: 'none', border: '1px solid #555', borderRadius: '4px', color: '#bbb', flexShrink: 0,
-    fontSize: '11px', fontFamily: 'monospace', padding: '2px 8px', cursor: 'pointer',
+    fontSize: '11px', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
   },
 }

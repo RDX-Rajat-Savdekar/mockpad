@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { exportToSvg } from '@excalidraw/excalidraw'
 
 function formatMs(ms) {
   const totalSec = Math.floor(Math.max(0, ms) / 1000)
@@ -68,34 +67,57 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
   const [copied, setCopied]   = useState(false)
   const [svgDataUrl, setSvgDataUrl] = useState(null)  // for preview
   const [svgString, setSvgString]   = useState(null)  // for download
+  const [wbFailed, setWbFailed]     = useState(false)
   const markdown = buildMarkdown({ roomId, interviewType, language, sharedMap, editor, peers })
   const slug = `mockpad-${roomId.slice(0, 8)}`
+
+  const modalRef = useRef(null)
+
+  useEffect(() => {
+    const opener = document.activeElement
+    modalRef.current.focus()
+    return () => opener?.focus()
+  }, [])
 
   // Generate SVG from current Excalidraw state
   useEffect(() => {
     if (!wbApi) return
-    const elements = wbApi.getSceneElements()
-    if (!elements.length) return
+    let url
+    let closed = false
+    let started = false
 
-    exportToSvg({
-      elements,
-      appState: {
-        ...wbApi.getAppState(),
-        exportWithDarkMode: true,
-        exportBackground: true,
-      },
-      files: wbApi.getFiles(),
-    }).then(svgEl => {
-      // Set a white-ish background so it looks good as a preview
-      svgEl.setAttribute('style', 'background:#1e1f26')
-      const str = new XMLSerializer().serializeToString(svgEl)
-      setSvgString(str)
-      const blob = new Blob([str], { type: 'image/svg+xml' })
-      setSvgDataUrl(URL.createObjectURL(blob))
-    }).catch(() => {})
+    // A whiteboard that has only just loaded fills with the shared drawing a moment later.
+    const unsubscribe = wbApi.onChange(exportDrawing)
+    exportDrawing()
+
+    function exportDrawing() {
+      const elements = wbApi.getSceneElements()
+      if (started || !elements.length) return
+      started = true
+      import('@excalidraw/excalidraw').then(({ exportToSvg }) => exportToSvg({
+        elements,
+        appState: {
+          ...wbApi.getAppState(),
+          exportWithDarkMode: true,
+          exportBackground: true,
+        },
+        files: wbApi.getFiles(),
+      })).then(svgEl => {
+        if (closed) return
+        // Set a white-ish background so it looks good as a preview
+        svgEl.setAttribute('style', 'background:#1e1f26')
+        const str = new XMLSerializer().serializeToString(svgEl)
+        setSvgString(str)
+        const blob = new Blob([str], { type: 'image/svg+xml' })
+        url = URL.createObjectURL(blob)
+        setSvgDataUrl(url)
+      }).catch(() => setWbFailed(true))
+    }
 
     return () => {
-      if (svgDataUrl) URL.revokeObjectURL(svgDataUrl)
+      unsubscribe()
+      closed = true
+      if (url) URL.revokeObjectURL(url)
     }
   }, [wbApi])
 
@@ -113,14 +135,26 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
   }
 
   const hasWhiteboard = !!svgDataUrl
+  const wbStatus = wbFailed
+    ? 'The whiteboard could not be added. Close this summary and open it again to retry.'
+    : !wbApi && 'Loading whiteboard…'
 
   return (
     <div style={styles.backdrop} onClick={onClose}>
-      <div style={styles.modal} onClick={e => e.stopPropagation()}>
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Session summary"
+        tabIndex={-1}
+        style={styles.modal}
+        onClick={e => e.stopPropagation()}
+        onKeyDown={e => e.key === 'Escape' && onClose()}
+      >
 
         <div style={styles.header}>
-          <span style={styles.title}>Session Summary</span>
-          <button onClick={onClose} style={styles.closeBtn}>✕</button>
+          <span style={styles.title}>Session summary</span>
+          <button onClick={onClose} style={styles.closeBtn} aria-label="Close summary">✕</button>
         </div>
 
         {/* Tab-like split: markdown on top, whiteboard preview below */}
@@ -129,6 +163,8 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
           <div style={styles.mdSection}>
             <ReactMarkdown components={mdComponents}>{markdown}</ReactMarkdown>
           </div>
+
+          {wbStatus && <p role="status" style={styles.wbStatus}>{wbStatus}</p>}
 
           {hasWhiteboard && (
             <>
@@ -168,8 +204,8 @@ const mdComponents = {
   p: ({ children }) => <p style={{ fontSize: '13px', color: '#bbb', lineHeight: '1.6', margin: '0 0 10px 0' }}>{children}</p>,
   strong: ({ children }) => <strong style={{ color: '#d4d4d4', fontWeight: 'bold' }}>{children}</strong>,
   code: ({ inline, children }) => inline
-    ? <code style={{ background: '#2a2a2a', color: '#ce9178', padding: '1px 5px', borderRadius: '3px', fontSize: '12px', fontFamily: 'monospace' }}>{children}</code>
-    : <pre style={{ background: '#141414', border: '1px solid #333', borderRadius: '6px', padding: '12px 14px', overflowX: 'auto', margin: '10px 0' }}><code style={{ color: '#d4d4d4', fontSize: '12px', fontFamily: 'monospace', lineHeight: '1.6' }}>{children}</code></pre>,
+    ? <code style={{ background: '#2a2a2a', color: '#ce9178', padding: '1px 5px', borderRadius: '3px', fontSize: '12px', fontFamily: 'var(--font)' }}>{children}</code>
+    : <pre style={{ background: '#141414', border: '1px solid #333', borderRadius: '6px', padding: '12px 14px', overflowX: 'auto', margin: '10px 0' }}><code style={{ color: '#d4d4d4', fontSize: '12px', fontFamily: 'var(--font)', lineHeight: '1.6' }}>{children}</code></pre>,
   hr: () => <hr style={{ border: 'none', borderTop: '1px solid #2a2a2a', margin: '16px 0' }} />,
   ul: ({ children }) => <ul style={{ margin: '6px 0 10px 0', paddingLeft: '18px' }}>{children}</ul>,
   li: ({ children }) => <li style={{ fontSize: '13px', color: '#bbb', lineHeight: '1.6', marginBottom: '4px' }}>{children}</li>,
@@ -194,6 +230,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     boxShadow: '0 20px 60px rgba(0,0,0,0.7)',
+    outline: 'none',
   },
   header: {
     display: 'flex',
@@ -205,11 +242,11 @@ const styles = {
   },
   title: {
     fontSize: '15px', fontWeight: 'bold',
-    color: '#e0e0e0', fontFamily: 'monospace',
+    color: '#e0e0e0', fontFamily: 'var(--font)',
   },
   closeBtn: {
     background: 'none', border: 'none',
-    color: '#666', fontSize: '16px',
+    color: '#999', fontSize: '16px',
     cursor: 'pointer', padding: '2px 6px',
   },
   scrollArea: {
@@ -230,14 +267,15 @@ const styles = {
   wbLabel: {
     fontSize: '10px',
     fontWeight: 'bold',
-    color: '#666',
+    color: '#999',
     textTransform: 'uppercase',
     letterSpacing: '0.1em',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font)',
     background: '#181818',
     padding: '0 8px 0 0',
     flexShrink: 0,
   },
+  wbStatus: { padding: '0 24px 20px', color: '#999', fontSize: '12px', fontFamily: 'var(--font)' },
   wbPreview: {
     margin: '12px 24px 24px',
     border: '1px solid #2a2a2a',
@@ -264,7 +302,7 @@ const styles = {
     background: '#252525', border: '1px solid #444',
     borderRadius: '6px', color: '#d4d4d4',
     fontSize: '13px', padding: '9px',
-    cursor: 'pointer', fontFamily: 'monospace',
+    cursor: 'pointer', fontFamily: 'var(--font)',
     transition: 'background 0.15s',
   },
   downloadBtn: {
@@ -272,7 +310,7 @@ const styles = {
     background: '#0e7a0e', border: 'none',
     borderRadius: '6px', color: '#fff',
     fontSize: '13px', fontWeight: 'bold', padding: '9px',
-    cursor: 'pointer', fontFamily: 'monospace',
+    cursor: 'pointer', fontFamily: 'var(--font)',
     transition: 'background 0.15s',
   },
 }

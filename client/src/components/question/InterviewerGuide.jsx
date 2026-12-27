@@ -190,13 +190,13 @@ const styles = {
   summary: { fontSize: '12px', color: '#ccc', padding: '5px 0', cursor: 'pointer' },
   text,
   code: {
-    ...text, whiteSpace: 'pre', overflow: 'auto', background: '#181818', fontFamily: 'monospace',
+    ...text, whiteSpace: 'pre', overflow: 'auto', background: '#181818', fontFamily: 'var(--font)',
     border: '1px solid #3a3a3a', borderRadius: '4px', padding: '8px', marginTop: '6px',
   },
   followUp: { display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '4px 0' },
   shown: { fontSize: '11px', color: '#8fd88f', padding: '3px 0', flexShrink: 0 },
   btn: {
     background: 'none', border: '1px solid #555', borderRadius: '4px', color: '#ccc', flexShrink: 0,
-    fontSize: '11px', fontFamily: 'monospace', padding: '2px 8px', cursor: 'pointer',
+    fontSize: '11px', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
   },
 }
