@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { currentRound, findRound } from '../data/rounds/index.js'
 import { useQuestionFile } from './useQuestionFile'
+import { asText } from '../utils/sharedValues'
 import { useSharedValue } from './useSharedValue'
 
 // `wanted` is the round in the link that opened the room.
 export function useRound({ sharedMap, synced, interviewType, wanted }) {
-  const startedAs = useSharedValue(sharedMap, 'round')
-  const questionId = useSharedValue(sharedMap, 'questionId')
+  const startedAs = asText(useSharedValue(sharedMap, 'round'))
+  const questionId = asText(useSharedValue(sharedMap, 'questionId'))
   const { data: question } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
 
   // Only a room that is still new takes its round and timer length from the link.

@@ -2,6 +2,7 @@ import { findRound } from '../data/rounds/index.js'
 import { SCORE_WORDS } from '../data/rounds/scorecards.js'
 import { keysWithPrefix, readJson, removeKey, writeJson } from './browserStore.js'
 import { cleanText, isObject } from './clean.js'
+import { asText } from './sharedValues.js'
 import { cleanScorecard, getDraft, hasContent, sameScorecard, sharedScorecards } from './scorecard.js'
 
 // One storage entry per person and room, so saving twice updates it and one damaged entry
@@ -13,9 +14,10 @@ const MAX_NOTES = 20_000
 export const MIN_FOR_PROGRESS = 3
 
 export function elapsedMs(sharedMap) {
-  const startedAt = sharedMap.get('timerStartedAt')
-  const running = sharedMap.get('timerRunning') && startedAt
-  const elapsed = Number(sharedMap.get('timerElapsed')) || 0
+  const number = (key) => (Number.isFinite(sharedMap.get(key)) ? sharedMap.get(key) : 0)
+  const startedAt = number('timerStartedAt')
+  const running = sharedMap.get('timerRunning') === true && startedAt
+  const elapsed = Math.max(0, number('timerElapsed'))
   return elapsed + (running ? Math.max(0, Date.now() - startedAt) : 0)
 }
 
@@ -46,7 +48,7 @@ export function buildSession({ doc, roomId, userId, role, round, question }) {
     role,
     question: question ? { id: question.id, title: question.title } : null,
     timeMs: elapsedMs(sharedMap) || null,
-    language: sharedMap.get('language') ?? '',
+    language: asText(sharedMap.get('language')),
     code: doc.getText('monaco').toString(),
     requirements: doc.getText('requirements').toString(),
     estimates: doc.getText('estimates').toString(),

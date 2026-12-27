@@ -141,3 +141,30 @@ test('code that contains a fence cannot break out of the download', () => {
   at.doc.getText('monaco').insert(0, '```\n# not a heading')
   assert.match(sessionMarkdown(buildSession(at)), /````\n```\n# not a heading\n````\n$/)
 })
+
+test('wrong types in any shared value never break a scorecard, a saved copy or a round', () => {
+  const wrong = [null, 0, -1, NaN, Infinity, true, '', 'x', [], [null], {}, { scores: null }, { round: {} }, { round: 'behavioral', scores: [3], about: { a: 1 } }, { round: 'behavioral', scores: { ownership: '3', conflict: 2.5 } }, 'x'.repeat(100_000)]
+  const keys = ['round', 'questionId', 'interviewType', 'language', 'roles', 'timerElapsed', 'timerStartedAt', 'timerRunning', `${SHARED_PREFIX}eve`, SHARED_PREFIX]
+  for (const [i, value] of wrong.entries()) {
+    for (const key of keys) {
+      const at = room(`w${i}`, { timerRunning: true, timerStartedAt: 5, [key]: value })
+      at.question = question
+      const session = buildSession(at)
+      assert.ok(session.timeMs === null || Number.isFinite(session.timeMs), `${key} ${JSON.stringify(value)?.slice(0, 40)}`)
+      assert.equal(typeof session.language, 'string')
+      assert.ok(session.language.length <= 20)
+      assert.ok(session.scorecards.every((c) => Object.keys(c.scores).length === 0))
+      assert.ok(findRound(value) === undefined)
+      sessionMarkdown(session)
+      progressByRound([session])
+    }
+  }
+})
+
+test('a shared text holding something other than text is still readable', () => {
+  const at = room('embed')
+  const text = at.doc.getText('requirements')
+  text.insert(0, 'ab')
+  text.insertEmbed(1, { image: 'x' })
+  assert.equal(buildSession(at).requirements, 'ab')
+})

@@ -1,0 +1,1 @@
+"Many inputs / updates — compute leaf structure once from names, then each score dict costs only the sums; a single score change by delta only affects leaves beneath it"

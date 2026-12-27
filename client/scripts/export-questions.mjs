@@ -9,7 +9,7 @@
 // in QBank stays out until it is added below.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { MOCKPAD_QUESTIONS } from './mockpad-questions.mjs'
 
 const VERSION = 'v1' // bump when a file's shape changes, so open tabs keep working
@@ -88,7 +88,6 @@ function toFiles(q) {
       hasFollowUps: followUps.length > 0,
     },
     guide: hasGuide && { approach: approach && unwrap(approach), code, complexity, pitfalls },
-    // Kept apart from the guide: candidates load this file once a follow-up is revealed.
     followups: followUps.length > 0 && followUps,
   }
 }
@@ -96,6 +95,14 @@ function toFiles(q) {
 const files = new Map()
 const index = []
 const held = []
+
+function addFiles(id, parts) {
+  for (const [kind, data] of Object.entries(parts)) {
+    if (data) files.set(`${kind}/${id}.json`, JSON.stringify(data))
+    // One file each as well, for the candidate, who may only receive the revealed ones.
+    if (data && kind === 'followups') data.forEach((text, i) => files.set(`followups/${id}/${i}.json`, JSON.stringify(text)))
+  }
+}
 
 for (const q of readGenerated('questions.json')) {
   if (!/^[a-z0-9-]+$/.test(q.id)) throw new Error(`Unsafe question id: ${q.id}`)
@@ -106,18 +113,18 @@ for (const q of readGenerated('questions.json')) {
   }
   const { index: entry, ...parts } = toFiles(q)
   index.push(entry)
-  for (const [kind, data] of Object.entries(parts)) {
-    if (data) files.set(`${kind}/${q.id}.json`, JSON.stringify(data))
-  }
+  addFiles(q.id, parts)
 }
 for (const { followUps, approach, lookFor, pitfalls, ...question } of MOCKPAD_QUESTIONS) {
   const { id, title, difficulty, topics, prompt } = question
   if (!/^mockpad-[a-z0-9-]+$/.test(id)) throw new Error(`Unsafe question id: ${id}`)
   const shared = { id, title, type: 'hld', difficulty, hasGuide: true, source: 'MockPad' }
   index.push({ ...shared, topics, companies: [] })
-  files.set(`prompt/${id}.json`, JSON.stringify({ ...shared, prompt, examples: [], hasFollowUps: true }))
-  files.set(`guide/${id}.json`, JSON.stringify({ approach, lookFor, pitfalls }))
-  files.set(`followups/${id}.json`, JSON.stringify(followUps))
+  addFiles(id, {
+    prompt: { ...shared, prompt, examples: [], hasFollowUps: true },
+    guide: { approach, lookFor, pitfalls },
+    followups: followUps,
+  })
 }
 index.sort((a, b) => a.title.localeCompare(b.title))
 files.set('index.json', JSON.stringify(index))
@@ -157,9 +164,9 @@ if (unexpected.length) {
 
 const outDir = resolve(import.meta.dirname, '../public/questions', VERSION)
 rmSync(outDir, { recursive: true, force: true })
-for (const kind of ['prompt', 'guide', 'followups']) mkdirSync(join(outDir, kind), { recursive: true })
 let bytes = 0
 for (const [path, text] of files) {
+  mkdirSync(dirname(join(outDir, path)), { recursive: true })
   writeFileSync(join(outDir, path), text)
   bytes += Buffer.byteLength(text)
 }

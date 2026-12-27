@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 const NONE = []
 const nothing = () => {}
@@ -13,8 +13,10 @@ export function useSharedValue(sharedMap, key) {
   return useSyncExternalStore(subscribe, () => sharedMap?.get(key))
 }
 
-// Anyone in the room can write this value, so anything but a list counts as none.
+// Anyone in the room can write this value, so only positions in a list count.
 export function useRevealedFollowUps(sharedMap) {
   const value = useSharedValue(sharedMap, 'questionFollowUps')
-  return Array.isArray(value) ? value : NONE
+  return useMemo(() => (
+    Array.isArray(value) ? [...new Set(value)].filter((i) => Number.isInteger(i) && i >= 0) : NONE
+  ), [value])
 }
