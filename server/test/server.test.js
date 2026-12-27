@@ -132,10 +132,14 @@ test('ending a room tells everyone in it that it ended', async () => {
 })
 
 test('long after a room ended, only people who were in it are refused', async () => {
+  await join('ended-old')
   await endRoom('ended-old')
   await new Promise((resolve) => setTimeout(resolve, SHORT_BLOCK_MS + 200))
   assert.strictEqual(await join('ended-old', '?joinedMsAgo=60000'), 4000)
   assert.strictEqual(await join('ended-old'), 'open')
   assert.strictEqual(await join('ended-old', '?joinedMsAgo=100'), 'open')
   assert.strictEqual(await join('never-ended', '?joinedMsAgo=60000'), 'open')
+  await endRoom('made-up')
+  await new Promise((resolve) => setTimeout(resolve, SHORT_BLOCK_MS + 200))
+  assert.strictEqual(await join('made-up', '?joinedMsAgo=60000'), 'open') // it was never a room, so it is not remembered
 })

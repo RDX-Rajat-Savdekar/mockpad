@@ -125,11 +125,12 @@ test('a malformed room address is refused instead of left open', async () => {
 })
 
 test('a restart does not let someone bring an ended room back', async () => {
+  await writeLikeTheApp('ended')
   await fetch(`${BASE}/end-room`, { method: 'POST', body: JSON.stringify({ roomId: 'ended' }) })
   await stopServer()
   await startServer()
   const ws = new WebSocket(`ws://localhost:${PORT}/ended?joinedMsAgo=60000`)
-  assert.strictEqual((await once(ws, 'close'))[0], 4000)
+  assert.strictEqual((await once(ws, 'close', { signal: AbortSignal.timeout(3000) }))[0], 4000)
   const { doc, provider } = await join('ended') // a fresh visit is fine
   assert.strictEqual(doc.getText('monaco').toString(), '')
   provider.destroy()
