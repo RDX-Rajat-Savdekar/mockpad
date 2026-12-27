@@ -27,8 +27,9 @@ export function shortcutLabel(id, isMac) {
 const others = (options, current) => Object.keys(options).filter((id) => id !== current)
 
 // Everything the palette offers right now. It must never offer more than the room's
-// own buttons give this role.
+// own buttons give this role. `panels` are the ones this role can open.
 export function buildCommands({
+  panels,
   role, language, interviewType, hasQuestion, isRunning, timerRunning, sideOpen, bottomOpen,
 }) {
   const isInterviewer = role === 'interviewer'
@@ -40,14 +41,11 @@ export function buildCommands({
       label: hasQuestion ? 'Change question' : 'Choose a question',
       keywords: 'choose pick problem',
     },
-    { id: 'show-code', label: 'Go to code', keywords: 'editor tab switch' },
-    { id: 'show-whiteboard', label: 'Go to whiteboard', keywords: 'board draw tab switch' },
-    { id: 'show-question', label: 'Show question', keywords: 'problem prompt' },
-    isInterviewer && { id: 'show-guide', label: 'Show interviewer guide', keywords: 'hints follow-ups' },
-    { id: 'show-notes', label: 'Show notes' },
-    { id: 'show-resources', label: 'Show resources', keywords: 'patterns templates tips' },
+    ...panels.map(({ id, label, keywords }) => ({
+      id: `show:${id}`, label: `Go to ${label.toLowerCase()}`, keywords: `show open tab switch ${keywords ?? ''}`,
+    })),
     { id: 'toggle-side', label: sideOpen ? 'Hide side panel' : 'Show side panel', keywords: 'toggle sidebar' },
-    { id: 'toggle-bottom', label: bottomOpen ? 'Hide output' : 'Show output', keywords: 'toggle bottom panel' },
+    { id: 'toggle-bottom', label: bottomOpen ? 'Hide bottom panel' : 'Show bottom panel', keywords: 'toggle output' },
     timerRunning
       ? { id: 'timer-pause', label: 'Pause timer', keywords: 'stop clock' }
       : { id: 'timer-start', label: 'Start timer', keywords: 'clock' },
@@ -73,7 +71,11 @@ export function buildCommands({
 // Letters in order. Runs of neighbours and word starts score higher; 0 means no match.
 function scoreWord(word, text) {
   const at = text.indexOf(word)
-  if (at !== -1) return 100 + (at === 0 || text[at - 1] === ' ' ? 50 : 0) - Math.min(at, 40)
+  if (at !== -1) {
+    const starts = at === 0 || text[at - 1] === ' '
+    const whole = starts && [' ', undefined].includes(text[at + word.length])
+    return 100 + (starts ? 50 : 0) + (whole ? 20 : 0) - Math.min(at, 40)
+  }
   let score = 1
   let from = 0
   let previous = -2

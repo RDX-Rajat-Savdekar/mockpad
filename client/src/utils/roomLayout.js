@@ -6,10 +6,6 @@ export const CENTER_MIN = 320
 export const BOTTOM_MIN = 90
 export const BOTTOM_CLOSED = 31
 
-const SIDE_TABS = ['guide', 'notes', 'resources']
-const EDITOR_TABS = ['code', 'whiteboard']
-const PHONE_VIEWS = ['question', ...SIDE_TABS, ...EDITOR_TABS, 'output']
-
 function readObject(raw) {
   try {
     const value = JSON.parse(raw)
@@ -33,26 +29,38 @@ export function parseSizes(raw, windowWidth = 1280) {
   }
 }
 
-// null means the person has not chosen, so the interview type decides.
+// null means the person has not chosen, so the room decides. Ids are checked when used,
+// because which panels exist depends on the person's role.
 export function parseView(raw) {
   const saved = readObject(raw)
-  const oneOf = (list, value, fallback) => (list.includes(value) ? value : fallback)
+  const flag = (value) => (typeof value === 'boolean' ? value : null)
+  const id = (value) => (typeof value === 'string' ? value : null)
   return {
-    sideOpen: typeof saved.sideOpen === 'boolean' ? saved.sideOpen : true,
-    bottomOpen: typeof saved.bottomOpen === 'boolean' ? saved.bottomOpen : null,
-    sideTab: oneOf(SIDE_TABS, saved.sideTab, 'guide'),
-    editorTab: oneOf(EDITOR_TABS, saved.editorTab, null),
-    phoneView: oneOf(PHONE_VIEWS, saved.phoneView, 'question'),
+    sideOpen: flag(saved.sideOpen) ?? true,
+    bottomOpen: flag(saved.bottomOpen),
+    sideTab: id(saved.sideTab),
+    editorTab: id(saved.editorTab),
+    bottomTab: id(saved.bottomTab),
+    phoneView: id(saved.phoneView),
   }
 }
 
-// The guide is only for the interviewer. Someone else's saved choice of it shows notes instead.
-export function visibleSideTab(sideTab, role) {
-  return sideTab === 'guide' && role !== 'interviewer' ? 'notes' : sideTab
+// Panels without `roles` are for everyone. The interviewer's guide must never reach anyone else.
+export function panelsFor(panels, role) {
+  return panels.filter((panel) => !panel.roles || panel.roles.includes(role))
 }
 
-// A system design round starts on the whiteboard, with the output panel folded away.
-export function defaultsForType(interviewType) {
-  const drawing = interviewType === 'system-design'
-  return { editorTab: drawing ? 'whiteboard' : 'code', bottomOpen: !drawing }
+// The chosen panel, or the first one when it was never chosen or is not for this person.
+export function activePanel(panels, id) {
+  return panels.some((panel) => panel.id === id) ? id : panels[0].id
+}
+
+// The tab an interview type opens on, for people who have not chosen one.
+export function tabForType(tabs, interviewType) {
+  return (tabs.find((tab) => tab.opensFor?.includes(interviewType)) ?? tabs[0]).id
+}
+
+// A system design round is drawn, not run, so its bottom panel starts folded away.
+export function bottomOpenForType(interviewType) {
+  return interviewType !== 'system-design'
 }

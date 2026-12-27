@@ -1,8 +1,4 @@
-import { ROLES } from '../../data/roomOptions'
-
-export function RoleName({ role }) {
-  return <span className="role-name" data-role={role}>{ROLES[role]?.label.toLowerCase() ?? role}</span>
-}
+import RoleName from './RoleName'
 
 // A count that opens the full list of people. The browser closes it on Escape or a click elsewhere.
 export default function PeopleButton({ id, people, className, children }) {

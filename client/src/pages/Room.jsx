@@ -1,56 +1,44 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
-import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
-import Editor from '../components/Editor'
-import ResourceDrawer from '../components/ResourceDrawer'
-import Timer from '../components/Timer'
-import { NotesPanel } from '../components/Notes'
+import { Panel, Group, Separator } from 'react-resizable-panels'
 import { useCodeRunner } from '../hooks/useCodeRunner'
+import { useRoomLayout } from '../hooks/useRoomLayout'
 import { useYjs } from '../hooks/useYjs'
+import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
+import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
+import { pauseTimer, resetTimer, startTimer } from '../utils/timer'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
 import TipsModal from '../components/TipsModal'
 import FeaturesModal from '../components/FeaturesModal'
-import QuestionPane from '../components/question/QuestionPane'
-import GuidePane from '../components/question/GuidePane'
+import QuestionPicker from '../components/question/QuestionPicker'
 import Loading from '../components/Loading'
+import ActivityBar from '../components/room/ActivityBar'
+import BottomPanel from '../components/room/BottomPanel'
+import CenterPanel from '../components/room/CenterPanel'
+import CommandPalette from '../components/room/CommandPalette'
+import PhoneNav from '../components/room/PhoneNav'
+import SidePanel from '../components/room/SidePanel'
+import StatusBar from '../components/room/StatusBar'
+import TitleBar from '../components/room/TitleBar'
+import { BOTTOM_PANELS, CENTER_TABS, SIDE_PANELS } from '../components/room/panels'
+import '../styles/room.css'
 
-const Whiteboard = lazy(() => import('../components/Whiteboard'))
 const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
-function useVerticalResize(initial) {
-  const [pcts, setPcts] = useState(initial)
-  const containerRef = useRef(null)
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
+const shortcut = (id) => shortcutLabel(id, IS_MAC)
+const CLIP = { overflow: 'hidden' }
+const SUMMARY_LOADING = { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgb(0 0 0 / 0.75)', color: '#fff' }
 
-  const onDividerMouseDown = useCallback((dividerIndex, e) => {
-    e.preventDefault()
-    const startY = e.clientY
-    const startPcts = [...pcts]
-    const totalH = containerRef.current?.getBoundingClientRect().height || 1
-
-    function onMove(e) {
-      const deltaPct = ((e.clientY - startY) / totalH) * 100
-      setPcts(prev => {
-        const next = [...prev]
-        next[dividerIndex]     = Math.max(8, startPcts[dividerIndex]     + deltaPct)
-        next[dividerIndex + 1] = Math.max(8, startPcts[dividerIndex + 1] - deltaPct)
-        return next
-      })
-    }
-    function onUp() {
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
-    }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
-  }, [pcts])
-
-  return { pcts, containerRef, onDividerMouseDown }
+// Which part of the room a phone shows. room.css hides the others.
+function phoneArea({ editor, bottom }, id) {
+  if (id === 'question') return 'question'
+  if (editor.some((panel) => panel.id === id)) return 'center'
+  return bottom.some((panel) => panel.id === id) ? 'bottom' : 'lower'
 }
 
-const LANGUAGES = ['python', 'javascript', 'java', 'cpp']
-const INTERVIEW_TYPES = ['leetcode', 'system-design', 'behavioral', 'general']
 const MY_ID = getUserId()
 
 export default function Room() {
@@ -62,13 +50,11 @@ export default function Room() {
 
   const [language, setLanguage] = useState(searchParams.get('lang') ?? 'python')
   const [output, setOutput] = useState('')
-  const [confirming, setConfirming] = useState(null) // 'end' | 'reset'
+  const [confirming, setConfirming] = useState(null) // { action: 'end' | 'reset' | 'insert', code }
   const [runnerLeft, setRunnerLeft] = useState(false)
   const [interviewType, setInterviewType] = useState(searchParams.get('type') ?? 'leetcode')
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
-  const [activePanel, setActivePanel] = useState('code')
-  const [showResources, setShowResources] = useState(false)
   const [peers, setPeers] = useState([])
   const [toast, setToast] = useState(null) // { msg, key }
   const toastTimer = useRef(null)
@@ -79,15 +65,24 @@ export default function Room() {
   const [linkCopied, setLinkCopied] = useState(false)
   const prevPeersLen = useRef(0)
   const [wbApi, setWbApi] = useState(null)
-  const [whiteboardOpened, setWhiteboardOpened] = useState(false)
-  const runBtnRef = useRef(null)
+  const [openedTabs, setOpenedTabs] = useState([]) // center tabs opened so far
+  const [picking, setPicking] = useState(false)
+  const [showPalette, setShowPalette] = useState(false)
 
-  const { pcts, containerRef, onDividerMouseDown } = useVerticalResize([45, 55])
   const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
+
+  const isInterviewer = myRole === 'interviewer'
+  const panels = {
+    side: panelsFor(SIDE_PANELS, myRole),
+    editor: panelsFor(CENTER_TABS, myRole),
+    bottom: panelsFor(BOTTOM_PANELS, myRole),
+  }
+  const layout = useRoomLayout(roomId, interviewType, panels)
+  if (joined && !openedTabs.includes(layout.editorTab)) setOpenedTabs([...openedTabs, layout.editorTab])
 
   useEffect(() => {
     function handleTerminated() {
@@ -286,6 +281,24 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap, navigate])
 
+  // Brings forward what just changed, for everyone in the room.
+  const onSharedChange = useEffectEvent((event) => {
+    if (!joined) return // the first sync is what was there already, not news
+    const { changes: { keys }, transaction: { local } } = event
+    if (keys.has('output') && sharedMap.get('output') === 'Running...') layout.show('output')
+    if (keys.has('questionId') || (keys.has('questionFollowUps') && !local)) {
+      layout.show('question')
+      // Whoever picked a design question is ready to draw. Others keep the tab they chose.
+      if (local && !layout.isPhone && sharedMap.get('interviewType') === 'system-design') layout.show('whiteboard')
+    }
+  })
+  useEffect(() => {
+    if (!sharedMap) return undefined
+    const listener = (event) => onSharedChange(event)
+    sharedMap.observe(listener)
+    return () => sharedMap.unobserve(listener)
+  }, [sharedMap])
+
   // Show tips modal once per room per browser session
   useEffect(() => {
     if (!synced) return undefined
@@ -296,14 +309,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     }
   }, [roomId, synced])
 
-  function handleMount(editorInstance, monaco) {
+  function handleMount(editorInstance) {
     setEditor(editorInstance)
+    editorInstance.onDidFocusEditorText(() => layout.keepEditorTab('code'))
     editorInstance.onDidPaste((e) => {
       const lines = e.range.endLineNumber - e.range.startLineNumber + 1
       sharedMap?.set('pasteEvent', { name: MY_NAME, lines, uid: MY_ID, t: Date.now() })
-    })
-    editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-      runBtnRef.current?.click()
     })
   }
 
@@ -325,6 +336,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   function handleTypeChange(type) {
     setInterviewType(type)
     sharedMap?.set('interviewType', type)
+    if (type === 'system-design' && !layout.isPhone) layout.show('whiteboard')
   }
 
   function handleMyRoleChange(newRole) {
@@ -343,18 +355,14 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     sharedMap?.set('roles', swapped)
   }
 
-  function handleOpenWhiteboard() {
-    setWhiteboardOpened(true)
-    setActivePanel('whiteboard')
-  }
-
   // The summary exports the drawing from the mounted whiteboard.
   function handleOpenSummary() {
-    setWhiteboardOpened(true)
+    if (!openedTabs.includes('whiteboard')) setOpenedTabs([...openedTabs, 'whiteboard'])
     setShowSummary(true)
   }
 
   async function handleRun() {
+    if (isRunning) return
     const code = editor?.getValue() ?? ''
     sharedMap?.set('runner', doc.clientID)
     sharedMap?.set('output', 'Running...')
@@ -374,9 +382,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     const type = searchParams.get('type')
     const qs = [lang && `lang=${lang}`, type && `type=${type}`].filter(Boolean).join('&')
     const url = `${window.location.origin}/room/${roomId}${qs ? `?${qs}` : ''}`
-    navigator.clipboard.writeText(url)
-    setLinkCopied(true)
-    setTimeout(() => setLinkCopied(false), 2000)
+    navigator.clipboard.writeText(url).then(() => {
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 2000)
+    }, () => showToast('Could not copy the link. Copy the page address instead.'))
   }
 
   function handleDismissTips() {
@@ -384,32 +393,87 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     setShowTips(false)
   }
 
-  function handleInsertCode(code) {
+  function replaceCode(code) {
+    setConfirming(null)
     if (!yText) return
     yText.doc.transact(() => {
       yText.delete(0, yText.length)
       yText.insert(0, code)
     })
-    setActivePanel('code')
-    setShowResources(false)
+    layout.show('code')
   }
+
+  function handleInsertCode(code) {
+    if (yText?.toString().trim()) setConfirming({ action: 'insert', code })
+    else replaceCode(code)
+  }
+
+  function runCommand(command) {
+    const [id, value] = command.split(':')
+    const actions = {
+      run: handleRun,
+      stop: stopRun,
+      'choose-question': () => setPicking(true),
+      show: () => {
+        layout.show(value)
+        if (value === 'code') setTimeout(() => editor?.focus())
+      },
+      'toggle-side': layout.toggleSide,
+      'toggle-bottom': layout.toggleBottom,
+      'timer-start': () => startTimer(sharedMap),
+      'timer-pause': () => pauseTimer(sharedMap),
+      'timer-reset': () => resetTimer(sharedMap),
+      'copy-link': handleCopyLink,
+      language: () => handleLanguageChange(value),
+      role: () => handleMyRoleChange(value),
+      'swap-roles': handleRoleSwap,
+      type: () => handleTypeChange(value),
+      'reset-editor': () => setConfirming({ action: 'reset' }),
+      summary: handleOpenSummary,
+      help: () => setShowFeatures(true),
+      end: () => setConfirming({ action: 'end' }),
+    }
+    actions[id]()
+  }
+
+  // Capture phase, so these win over the bindings of Monaco and the whiteboard.
+  const onKeyDown = useEffectEvent((event) => {
+    if (event.key === 'Escape' && showTips) handleDismissTips()
+    if (event.key === 'Escape' && showFeatures) setShowFeatures(false)
+    const id = matchShortcut(event, IS_MAC)
+    if (!id || !joined) return
+    // Here it finishes the text being written.
+    if (id === 'run' && event.target.closest?.('.excalidraw')) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.repeat) return
+    if (showPalette) {
+      if (id === 'palette') setShowPalette(false)
+    } else if (confirming || picking || showTips || showFeatures || showSummary) {
+      // A dialog is open, and it comes first.
+    } else if (id === 'palette') setShowPalette(true)
+    else runCommand(id)
+  })
+  useEffect(() => {
+    const listener = (event) => onKeyDown(event)
+    window.addEventListener('keydown', listener, { capture: true })
+    return () => window.removeEventListener('keydown', listener, { capture: true })
+  }, [])
 
   // Wait for the first sync — otherwise each browser looks like its own empty room
   if (!joined || !doc || !sharedMap) {
     const stuck = connStatus === 'disconnected'
     return (
-      <div style={styles.connectingPage}>
-        <div style={styles.connectingCard}>
-          <div style={styles.connectingTitle}>MockPad</div>
-          <div style={styles.connectingStatus}>
-            {stuck ? 'Cannot reach the sync server' : 'Joining room…'}
-          </div>
-          <div style={styles.connectingRoomId}>{roomId}</div>
-          <div style={styles.connectingHint}>
+      <div className="connecting">
+        <div className="connecting-card">
+          <h1>MockPad</h1>
+          <div role="status">{stuck ? 'Cannot reach the sync server' : 'Joining room…'}</div>
+          <div className="connecting-room">{roomId}</div>
+          <p>
             {stuck
-              ? 'The WebSocket server is unreachable. Until it is back, you are not in a shared room — refresh after it is restarted.'
+              ? 'The WebSocket server is unreachable. Until it is back, you are not in a shared room. Refresh after it is restarted.'
               : 'Loading the shared document so you join the same room as everyone else.'}
-          </div>
+          </p>
         </div>
       </div>
     )
@@ -419,166 +483,128 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     ? 'This run was interrupted because the person running it left or reloaded. Run it again.'
     : output
 
+  // Everything a panel in components/room/panels.jsx can use.
+  const room = {
+    doc, awareness, sharedMap, yText, editor,
+    role: myRole, isInterviewer, people: peers, interviewType, language,
+    output: shownOutput, isRunning, run: handleRun, stop: stopRun,
+    reset: () => setConfirming({ action: 'reset' }),
+    chooseQuestion: () => setPicking(true),
+    insertCode: handleInsertCode,
+    onEditorMount: handleMount,
+    onWhiteboardApi: setWbApi,
+    show: layout.show,
+    shortcut,
+  }
+
   return (
-    <div style={styles.container}>
-
-      {/* Reconnection banner */}
-      {connStatus === 'disconnected' && (
-        <div style={styles.banner(connStatus)} className="conn-banner">
-          ⚠ Disconnected — edits will sync when reconnected
-        </div>
-      )}
-      {connStatus === 'connecting' && (
-        <div style={styles.banner(connStatus)} className="conn-banner">
-          Reconnecting — keep working, your edits will sync
+    <div className="room">
+      {connStatus !== 'connected' && (
+        <div className="conn-banner" data-status={connStatus}>
+          {connStatus === 'disconnected'
+            ? 'Disconnected. Your edits will sync when the connection is back.'
+            : 'Reconnecting. Keep working, your edits will sync.'}
         </div>
       )}
 
-      {/* ── Row 1: room info ── */}
-      <div style={styles.toolbar1}>
-        <span style={styles.logo}>MockPad</span>
+      <TitleBar
+        sharedMap={sharedMap}
+        people={peers}
+        isInterviewer={isInterviewer}
+        linkCopied={linkCopied}
+        onCopyLink={handleCopyLink}
+        onEnd={() => setConfirming({ action: 'end' })}
+        onOpenPalette={() => setShowPalette(true)}
+        paletteShortcut={shortcut('palette')}
+      />
+      <PhoneNav panels={panels} active={layout.phoneView} onSelect={layout.show} />
 
-        <div style={styles.divider} />
-
-        {/* Presence */}
-        <div style={styles.presenceList}>
-          {peers.map((p, i) => (
-            <div key={p.name + i} className="peer-chip" style={styles.peerChip(p.isMe)}>
-              <span style={{ ...styles.dot, background: p.color }} />
-              <span style={styles.peerName} title={p.name}>{p.isMe ? 'You' : p.name}</span>
-              <span style={styles.peerRole(p.role)}>{p.role}</span>
-            </div>
-          ))}
-        </div>
-
-        <div style={styles.spacer} />
-
-        <select value={interviewType} onChange={(e) => handleTypeChange(e.target.value)} style={styles.select}>
-          {INTERVIEW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-
-        <select value={language} onChange={(e) => handleLanguageChange(e.target.value)} style={styles.select}>
-          {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
-
-        <Timer sharedMap={sharedMap} />
-      </div>
-
-      {/* ── Row 2: user actions ── */}
-      <div style={styles.toolbar2} className="room-actions">
-        <div style={styles.roleRow}>
-          <span style={{ ...styles.dot, background: MY_COLOR }} />
-          <span style={styles.nameLabel} title={MY_NAME}>{MY_NAME}</span>
-          <select
-            value={myRole}
-            onChange={(e) => handleMyRoleChange(e.target.value)}
-            style={styles.roleBadge(myRole)}
+      <div className="room-body" data-phone-area={phoneArea(panels, layout.phoneView)}>
+        <ActivityBar
+          panels={panels.side}
+          layout={layout}
+          onSummary={handleOpenSummary}
+          onHelp={() => setShowFeatures(true)}
+          shortcut={shortcut}
+        />
+        <Group id="workbench" disabled={layout.isPhone} onLayoutChanged={layout.onSideLayout}>
+          <Panel
+            id="side-panel"
+            panelRef={layout.sideRef}
+            collapsible
+            defaultSize={layout.sideOpen ? layout.startSizes.side : 0}
+            minSize={layout.isPhone ? 0 : SIDE_MIN}
+            groupResizeBehavior="preserve-pixel-size"
+            style={CLIP}
           >
-            <option value="interviewer">interviewer</option>
-            <option value="interviewee">interviewee</option>
-            <option value="viewer">viewer</option>
-          </select>
-          <button onClick={handleRoleSwap} title="Swap interviewer ↔ interviewee" style={styles.swapBtn}>⇄</button>
-        </div>
-
-        <div style={styles.spacer} />
-
-        <button onClick={() => setShowFeatures(true)} style={styles.iconBtn} title="Feature guide">
-          ?
-        </button>
-        <button onClick={() => setShowResources(v => !v)} style={styles.iconBtn}>
-          Resources
-        </button>
-        <button onClick={handleOpenSummary} style={styles.iconBtn}>
-          Summary
-        </button>
-        <button onClick={handleCopyLink} style={styles.copyLinkBtn} title="Copy room link">
-          {linkCopied ? 'Copied!' : 'Copy link'}
-        </button>
-        <button onClick={() => setConfirming('reset')} style={styles.iconBtn} title="Reset editor">
-          Reset
-        </button>
-        {myRole === 'interviewer' && (
-          <button onClick={() => setConfirming('end')} style={styles.endRoomBtn} title="End this interview and delete all data">
-            End Interview
-          </button>
-        )}
-        <button onClick={stopRun} disabled={!isRunning} style={styles.stopButton(isRunning)}>■ Stop</button>
-        <button
-          ref={runBtnRef}
-          onClick={handleRun}
-          disabled={isRunning}
-          className={isRunning ? 'run-pulse' : ''}
-          style={styles.runButton(isRunning)}
-        >
-          {isRunning ? 'Running…' : '▶ Run'}
-        </button>
+            <SidePanel panels={panels.side} room={room} layout={layout} />
+          </Panel>
+          <Separator id="side-divider" className="divider-column" aria-label="Resize side panel" />
+          <Panel id="center-column" minSize={layout.isPhone ? 0 : CENTER_MIN} style={CLIP}>
+            <Group id="center-group" orientation="vertical" disabled={layout.isPhone} onLayoutChanged={layout.onBottomLayout}>
+              <Panel id="center-panel" minSize={layout.isPhone ? 0 : 120} style={CLIP}>
+                <CenterPanel panels={panels.editor} room={room} layout={layout} opened={openedTabs} />
+              </Panel>
+              <Separator id="bottom-divider" className="divider-row" aria-label="Resize bottom panel" />
+              <Panel
+                id="bottom-panel"
+                panelRef={layout.bottomRef}
+                collapsible
+                collapsedSize={BOTTOM_CLOSED}
+                defaultSize={layout.bottomOpen ? layout.startSizes.bottom : BOTTOM_CLOSED}
+                minSize={layout.isPhone ? 0 : BOTTOM_MIN}
+                groupResizeBehavior="preserve-pixel-size"
+                style={CLIP}
+              >
+                <BottomPanel panels={panels.bottom} room={room} layout={layout} />
+              </Panel>
+            </Group>
+          </Panel>
+        </Group>
       </div>
 
-      {/* Resizable main area */}
-      <PanelGroup direction="horizontal" style={styles.main}>
-
-        <Panel defaultSize={60} minSize={25}>
-          <div style={styles.fill}>
-            {/* Panel tab bar */}
-            <div style={styles.panelTabs}>
-              <button onClick={() => setActivePanel('code')} style={styles.panelTab(activePanel === 'code')}>Code</button>
-              <button onClick={handleOpenWhiteboard} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
-            </div>
-            {/* Editor — keep mounted so Monaco doesn't lose state */}
-            <div style={{ ...styles.tabContent, display: activePanel === 'code' ? 'flex' : 'none' }}>
-              <Editor language={language} onMount={handleMount} readOnly={myRole === 'viewer'} />
-            </div>
-            {/* Whiteboard: loaded when first opened, then kept mounted */}
-            <div style={{ ...styles.tabContent, display: activePanel === 'whiteboard' ? 'flex' : 'none' }}>
-              {whiteboardOpened && (
-                <Suspense fallback={<Loading text="Loading whiteboard…" />}>
-                  <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
-                </Suspense>
-              )}
-            </div>
-          </div>
-        </Panel>
-
-        <PanelResizeHandle style={styles.resizeHandleV} />
-
-        <Panel defaultSize={40} minSize={20}>
-          <div style={styles.rightPanel} ref={containerRef}>
-
-            <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
-              <QuestionPane sharedMap={sharedMap} yText={yText} myRole={myRole} output={shownOutput}>
-                <pre style={styles.outputText}>{shownOutput || 'Hit Run to see output here'}</pre>
-              </QuestionPane>
-            </div>
-
-            <div style={styles.dragHandle} onMouseDown={(e) => onDividerMouseDown(0, e)} />
-
-            <div style={{ ...styles.section, height: `${pcts[1]}%` }}>
-              <GuidePane sharedMap={sharedMap} myRole={myRole} interviewType={interviewType}>
-                <NotesPanel sharedMap={sharedMap} myRole={myRole} />
-              </GuidePane>
-            </div>
-
-          </div>
-        </Panel>
-
-      </PanelGroup>
-
-      {/* Paste toast */}
-      {toast && (
-        <div key={toast.key} className="toast" style={styles.toast}>
-          📋 {toast.msg}
-        </div>
-      )}
-
-      <ResourceDrawer
-        open={showResources}
-        onClose={() => setShowResources(false)}
+      <StatusBar
+        status={connStatus}
+        synced={synced}
+        people={peers}
+        role={myRole}
+        onRole={handleMyRoleChange}
+        onSwap={handleRoleSwap}
         interviewType={interviewType}
-        onInsertCode={handleInsertCode}
+        onType={handleTypeChange}
+        language={language}
+        onLanguage={handleLanguageChange}
       />
 
-      {confirming === 'end' && (
+      {toast && <div key={toast.key} role="status" className="toast">{toast.msg}</div>}
+
+      {showPalette && (
+        <CommandPalette
+          commands={buildCommands({
+            panels: [{ id: 'question', label: 'Question', keywords: 'problem prompt' }, ...panels.side, ...panels.editor, ...panels.bottom],
+            role: myRole,
+            language,
+            interviewType,
+            hasQuestion: Boolean(sharedMap.get('questionId')),
+            isRunning,
+            timerRunning: Boolean(sharedMap.get('timerRunning')),
+            sideOpen: layout.sideOpen,
+            bottomOpen: layout.bottomOpen,
+          })}
+          isMac={IS_MAC}
+          onRun={(id) => {
+            setShowPalette(false)
+            runCommand(id)
+          }}
+          onClose={() => setShowPalette(false)}
+        />
+      )}
+
+      {picking && isInterviewer && (
+        <QuestionPicker sharedMap={sharedMap} yText={yText} onClose={() => setPicking(false)} />
+      )}
+
+      {confirming?.action === 'end' && (
         <ConfirmDialog
           title="End this interview?"
           message="Everyone leaves, and the code, whiteboard and shared notes are deleted. Open Summary first if you want a copy."
@@ -587,12 +613,21 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           onCancel={() => setConfirming(null)}
         />
       )}
-      {confirming === 'reset' && (
+      {confirming?.action === 'reset' && (
         <ConfirmDialog
           title="Clear the editor?"
           message="This removes the code for everyone in the room."
           confirmLabel="Clear code"
           onConfirm={handleReset}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
+      {confirming?.action === 'insert' && (
+        <ConfirmDialog
+          title="Replace the code in the editor?"
+          message="The template takes the place of the current code for everyone in the room."
+          confirmLabel="Replace code"
+          onConfirm={() => replaceCode(confirming.code)}
           onCancel={() => setConfirming(null)}
         />
       )}
@@ -602,21 +637,15 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
 
       {showTips && (
-        <TipsModal
-          interviewType={interviewType}
-          onDismiss={handleDismissTips}
-        />
+        <TipsModal interviewType={interviewType} onDismiss={handleDismissTips} />
       )}
 
       {showFeatures && (
-        <FeaturesModal
-          onClose={() => setShowFeatures(false)}
-          onDemo={() => setShowFeatures(false)}
-        />
+        <FeaturesModal shortcut={shortcut} onClose={() => setShowFeatures(false)} />
       )}
 
       {showSummary && (
-        <Suspense fallback={<Loading text="Loading summary…" style={styles.overlay} />}>
+        <Suspense fallback={<Loading text="Loading summary…" style={SUMMARY_LOADING} />}>
           <SummaryModal
             onClose={() => setShowSummary(false)}
             roomId={roomId}
@@ -629,225 +658,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           />
         </Suspense>
       )}
-
     </div>
   )
 }
-
-const styles = {
-  container: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100vh',
-    background: '#1e1e1e',
-    color: '#d4d4d4',
-    fontFamily: 'var(--font)',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  banner: (status) => ({
-    background: status === 'connecting' ? '#4a3a00' : '#4a1a1a',
-    color: status === 'connecting' ? '#ffd07a' : '#ff7a7a',
-    padding: '6px 16px',
-    fontSize: '13px',
-    textAlign: 'center',
-    flexShrink: 0,
-  }),
-
-  // ── Row 1: room info
-  toolbar1: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '6px 14px',
-    background: '#2d2d2d',
-    borderBottom: '1px solid #3a3a3a',
-    flexShrink: 0,
-    minHeight: '40px',
-  },
-  // ── Row 2: user actions
-  toolbar2: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '5px 14px',
-    background: '#252525',
-    borderBottom: '1px solid #444',
-    flexShrink: 0,
-    minHeight: '38px',
-  },
-
-  logo: { fontWeight: 'bold', fontSize: '15px', color: '#e0e0e0', flexShrink: 0, letterSpacing: '0.02em' },
-  divider: { width: '1px', height: '18px', background: '#444', flexShrink: 0 },
-  spacer: { flex: 1 },
-
-  select: {
-    background: '#3c3c3c',
-    color: '#d4d4d4',
-    border: '1px solid #555',
-    borderRadius: '4px',
-    padding: '3px 7px',
-    fontSize: '12px',
-    flexShrink: 0,
-  },
-
-  presenceList: { display: 'flex', gap: '5px', flexWrap: 'nowrap', overflow: 'hidden' },
-  peerChip: (isMe) => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px',
-    padding: '2px 7px',
-    borderRadius: '20px',
-    background: isMe ? '#363636' : '#2a2a2a',
-    border: `1px solid ${isMe ? '#555' : '#383838'}`,
-    fontSize: '11px',
-    flexShrink: 0,
-    transition: 'opacity 0.2s',
-  }),
-  dot: { width: '7px', height: '7px', borderRadius: '50%', display: 'inline-block', flexShrink: 0 },
-  peerName: { color: '#ccc', fontFamily: 'var(--font)', fontSize: '11px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  peerRole: (role) => ({
-    fontSize: '10px',
-    color: role === 'interviewer' ? '#7ab3f5' : role === 'interviewee' ? '#f57a7a' : '#666',
-    fontWeight: 'bold',
-  }),
-
-  roleRow: { display: 'flex', alignItems: 'center', gap: '6px' },
-  nameLabel: { fontSize: '12px', color: '#ccc', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  roleBadge: (role) => ({
-    fontSize: '11px',
-    padding: '2px 8px',
-    borderRadius: '4px',
-    border: 'none',
-    cursor: 'pointer',
-    background: role === 'interviewer' ? '#1a4a8a' : role === 'interviewee' ? '#4a1a1a' : '#2a2a2a',
-    color: role === 'interviewer' ? '#7ab3f5' : role === 'interviewee' ? '#f57a7a' : '#888',
-    fontWeight: 'bold',
-    fontFamily: 'var(--font)',
-    transition: 'background 0.25s, color 0.25s',
-  }),
-  swapBtn: {
-    background: 'none', border: '1px solid #444', borderRadius: '4px',
-    color: '#999', fontSize: '12px', padding: '2px 6px', cursor: 'pointer',
-  },
-  iconBtn: {
-    background: 'none', border: '1px solid #444', borderRadius: '4px',
-    color: '#999', fontSize: '12px', padding: '4px 10px', cursor: 'pointer',
-    transition: 'border-color 0.15s, color 0.15s',
-  },
-  copyLinkBtn: {
-    background: '#1a3a5c', border: '1px solid #4a8abf', borderRadius: '4px',
-    color: '#7ab3f5', fontSize: '12px', padding: '4px 10px', cursor: 'pointer',
-    fontWeight: 'bold', transition: 'background 0.15s',
-  },
-  endRoomBtn: {
-    background: '#3a1a1a', border: '1px solid #8b2020', borderRadius: '4px',
-    color: '#ff6b6b', fontSize: '12px', padding: '4px 10px', cursor: 'pointer',
-    fontWeight: 'bold', transition: 'background 0.15s',
-  },
-  runButton: (running) => ({
-    background: running ? '#0a5a0a' : '#0e7a0e',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '4px',
-    padding: '5px 16px',
-    minWidth: '104px',
-    fontSize: '13px',
-    cursor: running ? 'default' : 'pointer',
-    fontWeight: 'bold',
-    transition: 'background 0.2s',
-  }),
-
-  stopButton: (running) => ({
-    background: '#3a1a1a', border: '1px solid #8b2020', borderRadius: '4px',
-    color: '#ff6b6b', fontSize: '13px', padding: '4px 14px', fontWeight: 'bold',
-    cursor: running ? 'pointer' : 'default', opacity: running ? 1 : 0.4,
-  }),
-
-  overlay: { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgba(0,0,0,0.75)', color: '#fff' },
-
-  main: { flex: 1, overflow: 'hidden' },
-  fill: { height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  resizeHandleV: {
-    width: '4px', background: '#2a2a2a', cursor: 'col-resize', flexShrink: 0,
-    borderLeft: '1px solid #444', borderRight: '1px solid #444',
-  },
-  rightPanel: {
-    height: '100%', display: 'flex', flexDirection: 'column',
-    borderLeft: '1px solid #444', overflow: 'hidden',
-  },
-  section: { display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 },
-  dragHandle: {
-    height: '5px', background: '#333', cursor: 'row-resize', flexShrink: 0,
-    borderTop: '1px solid #444', borderBottom: '1px solid #444',
-  },
-  outputText: {
-    flex: 1, padding: '10px 12px', margin: 0,
-    fontSize: '12px', color: '#d4d4d4', overflow: 'auto', whiteSpace: 'pre-wrap',
-  },
-
-  toast: {
-    position: 'fixed',
-    bottom: '24px',
-    right: '24px',
-    background: '#2d2d2d',
-    border: '1px solid #555',
-    borderRadius: '8px',
-    padding: '10px 16px',
-    fontSize: '13px',
-    color: '#d4d4d4',
-    boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
-    zIndex: 9999,
-    pointerEvents: 'none',
-  },
-  panelTabs: {
-    display: 'flex',
-    background: '#252525',
-    borderBottom: '1px solid #3a3a3a',
-    flexShrink: 0,
-  },
-  panelTab: (active) => ({
-    padding: '6px 16px',
-    background: active ? '#1e1e1e' : 'none',
-    border: 'none',
-    borderBottom: active ? '2px solid #569cd6' : '2px solid transparent',
-    color: active ? '#d4d4d4' : '#666',
-    fontSize: '12px',
-    cursor: 'pointer',
-    fontFamily: 'var(--font)',
-    transition: 'color 0.15s',
-    marginBottom: '-1px',
-  }),
-  tabContent: {
-    flex: 1,
-    flexDirection: 'column',
-    overflow: 'hidden',
-  },
-  connectingPage: {
-    height: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: '#1e1e1e',
-    fontFamily: 'var(--font)',
-  },
-  connectingCard: {
-    background: '#2d2d2d',
-    border: '1px solid #444',
-    borderRadius: '12px',
-    padding: '36px 40px',
-    maxWidth: '420px',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  connectingTitle: { color: '#fff', fontSize: '28px', fontWeight: 'bold', margin: 0 },
-  connectingStatus: { color: '#d4d4d4', fontSize: '15px' },
-  connectingRoomId: {
-    color: '#7ab3f5', fontSize: '12px', wordBreak: 'break-all',
-    background: '#1e1e1e', border: '1px solid #444', borderRadius: '6px', padding: '8px 10px',
-  },
-  connectingHint: { color: '#888', fontSize: '13px', lineHeight: 1.5 },
-}
-

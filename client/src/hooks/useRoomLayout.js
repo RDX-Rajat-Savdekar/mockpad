@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMediaQuery } from './useMediaQuery'
-import { defaultsForType, parseSizes, parseView, visibleSideTab } from '../utils/roomLayout'
+import { activePanel, bottomOpenForType, parseSizes, parseView, tabForType } from '../utils/roomLayout'
 
 const SIZES_KEY = 'mockpad-panel-sizes'
 export const PHONE = '(max-width: 700px)' // the same width as in room.css
@@ -21,7 +21,8 @@ function setPanelOpen(panel, open, size) {
 
 // Sizes are kept for every room. What is open is kept per room and tab, so a new
 // interview always starts with everything on screen.
-export function useRoomLayout(roomId, interviewType, role) {
+// `side`, `editor` and `bottom` are the panels this person's role can open.
+export function useRoomLayout(roomId, interviewType, { side, editor, bottom }) {
   const viewKey = `mockpad-room-view-${roomId}`
   const isPhone = useMediaQuery(PHONE)
   const [view, setView] = useState(() => parseView(read('sessionStorage', viewKey)))
@@ -30,11 +31,13 @@ export function useRoomLayout(roomId, interviewType, role) {
   const sideRef = useRef(null)
   const bottomRef = useRef(null)
 
-  const byType = defaultsForType(interviewType)
-  const { sideOpen, phoneView } = view
-  const bottomOpen = view.bottomOpen ?? byType.bottomOpen
-  const editorTab = view.editorTab ?? byType.editorTab
-  const sideTab = visibleSideTab(view.sideTab, role)
+  const { sideOpen } = view
+  const bottomOpen = view.bottomOpen ?? bottomOpenForType(interviewType)
+  const sideTab = activePanel(side, view.sideTab)
+  const editorTab = activePanel(editor, view.editorTab ?? tabForType(editor, interviewType))
+  const bottomTab = activePanel(bottom, view.bottomTab)
+  // A phone shows one of these at a time.
+  const phoneView = activePanel([{ id: 'question' }, ...side, ...editor, ...bottom], view.phoneView)
 
   useEffect(() => write('sessionStorage', viewKey, view), [viewKey, view])
 
@@ -72,21 +75,24 @@ export function useRoomLayout(roomId, interviewType, role) {
     if (!isPhone) saveSize('question', layout['question-panel'])
   }
 
-  // name: question, guide, notes or resources
-  function showSection(name) {
-    update({ sideOpen: true, phoneView: name, ...(name !== 'question' && { sideTab: name }) })
+  // Opens any panel by its id, wherever it lives.
+  function show(id) {
+    const has = (panels) => panels.some((panel) => panel.id === id)
+    update({
+      phoneView: id,
+      ...((id === 'question' || has(side)) && { sideOpen: true }),
+      ...(has(side) && { sideTab: id }),
+      ...(has(editor) && { editorTab: id }),
+      ...(has(bottom) && { bottomOpen: true, bottomTab: id }),
+    })
   }
 
   return {
-    isPhone, startSizes, sideRef, bottomRef, sideOpen, bottomOpen, sideTab, editorTab,
-    // Someone who stops being the interviewer is moved off the guide here too.
-    phoneView: visibleSideTab(phoneView, role),
-    onSideLayout, onBottomLayout, onQuestionLayout, showSection,
+    isPhone, startSizes, sideRef, bottomRef, sideOpen, bottomOpen, sideTab, editorTab, bottomTab, phoneView,
+    onSideLayout, onBottomLayout, onQuestionLayout, show,
     toggleSide: () => update({ sideOpen: !sideOpen }),
     toggleBottom: () => update({ bottomOpen: !bottomOpen }),
-    showOutput: () => update({ bottomOpen: true, phoneView: 'output' }),
-    showEditor: (tab) => update({ editorTab: tab, phoneView: tab }),
     // Working in a tab counts as choosing it, so a change of interview type leaves it open.
-    keepEditorTab: (tab) => setView((v) => (v.editorTab ? v : { ...v, editorTab: tab })),
+    keepEditorTab: (id) => setView((v) => (v.editorTab ? v : { ...v, editorTab: id })),
   }
 }
