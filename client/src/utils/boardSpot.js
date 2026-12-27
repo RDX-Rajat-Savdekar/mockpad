@@ -1,15 +1,21 @@
-const GAP = 60
-const STEPS = [0, 1, -1, 2, -2]
+const GAP = 50
+const STEPS = [-3, -2, -1, 0, 1, 2, 3]
 
-// The free place nearest the middle of the view, so new shapes do not land on others.
-export function freeSpot(elements, center, { width, height }) {
+// The free place nearest the middle of `view` ({ x, y, width, height }) that is
+// inside it, so a new shape neither lands on another nor out of sight.
+export function freeSpot(elements, view, { width, height }) {
+  const middle = { x: view.x + (view.width - width) / 2, y: view.y + (view.height - height) / 2 }
   const spots = STEPS.flatMap((row) => STEPS.map((column) => ({
-    x: center.x - width / 2 + column * (width + GAP),
-    y: center.y - height / 2 + row * (height + GAP),
+    x: middle.x + column * (width + GAP),
+    y: middle.y + row * (height + GAP),
   })))
-  const hits = (spot) => elements.some((el) => (
+  const distance = (spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y)
+  const inView = (spot) => spot.x >= view.x && spot.x + width <= view.x + view.width && spot.y >= view.y && spot.y + height <= view.y + view.height
+  const taken = (spot) => elements.some((el) => (
     el.x < spot.x + width && el.x + el.width > spot.x && el.y < spot.y + height && el.y + el.height > spot.y
   ))
+  const free = spots.sort((a, b) => distance(a) - distance(b)).find((spot) => inView(spot) && !taken(spot))
   // A full view: offset each new shape so none hides another completely.
-  return spots.find((spot) => !hits(spot)) ?? { x: spots[0].x + (elements.length % 10) * 12, y: spots[0].y + (elements.length % 10) * 12 }
+  const offset = (1 + (elements.length % 10)) * 12
+  return free ?? { x: middle.x + offset, y: middle.y + offset }
 }

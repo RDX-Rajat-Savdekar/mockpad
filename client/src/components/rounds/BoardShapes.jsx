@@ -4,6 +4,9 @@ import '../../styles/rounds.css'
 
 const SIZE = { width: 150, height: 70 }
 
+// Excalidraw's own toolbars sit over these edges of the board, in pixels.
+const COVERED = { left: 20, top: 80, bottom: 70 }
+
 const SHAPES = [
   { name: 'Client', type: 'rectangle', roundness: { type: 3 }, strokeColor: '#e2e2e2' },
   { name: 'Service', type: 'rectangle', strokeColor: '#7ab3f5' },
@@ -16,11 +19,12 @@ const SHAPES = [
 export default function BoardShapes({ api }) {
   function add({ name, ...style }) {
     const elements = api.getSceneElements()
-    const appState = api.getAppState()
-    const zoom = appState.zoom.value
+    const { zoom, width, height, scrollX, scrollY } = api.getAppState()
     const spot = freeSpot(elements, {
-      x: appState.width / 2 / zoom - appState.scrollX,
-      y: appState.height / 2 / zoom - appState.scrollY,
+      x: COVERED.left / zoom.value - scrollX,
+      y: COVERED.top / zoom.value - scrollY,
+      width: (width - COVERED.left) / zoom.value,
+      height: (height - COVERED.top - COVERED.bottom) / zoom.value,
     }, SIZE)
     const added = convertToExcalidrawElements([{
       ...SIZE, ...spot, ...style, strokeWidth: 2, roughness: 0,
@@ -28,7 +32,6 @@ export default function BoardShapes({ api }) {
     }])
     api.updateScene({
       elements: [...api.getSceneElementsIncludingDeleted(), ...added],
-      appState: { selectedElementIds: { [added[0].id]: true } },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     })
   }
