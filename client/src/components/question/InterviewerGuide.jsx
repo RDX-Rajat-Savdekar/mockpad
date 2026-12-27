@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GUIDES, QUESTION_TYPES, ROOM_TYPE_GUIDES } from '../../data/interviewGuides'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
-import { useSharedValue } from '../../hooks/useSharedValue'
+import { useRevealedFollowUps, useSharedValue } from '../../hooks/useSharedValue'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
@@ -137,7 +137,7 @@ function QuestionNotes({ question, sharedMap }) {
 }
 
 function FollowUps({ items, sharedMap }) {
-  const revealed = useSharedValue(sharedMap, 'questionFollowUps') ?? []
+  const revealed = useRevealedFollowUps(sharedMap)
   return (
     <Section title={`Follow-ups (${items.length})`}>
       {items.map((item, i) => (

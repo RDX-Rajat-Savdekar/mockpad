@@ -1,6 +1,6 @@
 import { QUESTION_TYPES } from '../../data/interviewGuides'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
-import { useSharedValue } from '../../hooks/useSharedValue'
+import { useRevealedFollowUps } from '../../hooks/useSharedValue'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
@@ -57,7 +57,7 @@ export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, o
 }
 
 function RevealedFollowUps({ sharedMap, questionId }) {
-  const revealed = useSharedValue(sharedMap, 'questionFollowUps') ?? []
+  const revealed = useRevealedFollowUps(sharedMap)
   const { data: followUps, failed, retry } = useQuestionFile(revealed.length ? `followups/${questionId}` : null)
 
   if (!revealed.length) return null
