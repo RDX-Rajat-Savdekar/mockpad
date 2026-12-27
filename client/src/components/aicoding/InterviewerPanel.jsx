@@ -88,8 +88,8 @@ export default function InterviewerPanel({ doc, me, round, log, onChangeProject 
 
       <h3>Timeline</h3>
       <p className="ai-muted">
-        {count((e) => e.type === 'question')} questions, {count((e) => e.type === 'decision' && e.accepted)} suggestions accepted,{' '}
-        {count((e) => e.type === 'decision' && !e.accepted)} rejected, {count((e) => e.type === 'tests')} test runs
+        Questions: {count((e) => e.type === 'question')}. Suggestions accepted: {count((e) => e.type === 'decision' && e.accepted)},{' '}
+        rejected: {count((e) => e.type === 'decision' && !e.accepted)}. Test runs: {count((e) => e.type === 'tests')}.
       </p>
       <ol className="ai-timeline">
         {events.map(({ entry, text }) => (

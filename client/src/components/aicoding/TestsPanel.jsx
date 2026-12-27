@@ -39,6 +39,7 @@ export default function TestsPanel({ files, starter, tests, runner, testRunner, 
   let summary = 'Not run yet'
   if (mine) summary = runner.status === 'loading' ? 'Loading Python. The first time can take a few seconds.' : 'Running…'
   else if (other) summary = `${other} is running the tests…`
+  else if (tests && total && tests.outcome !== 'finished') summary = `Ended early, ${passed} passed`
   else if (tests && total) summary = `${passed} of ${total} passed`
   else if (tests) summary = 'No results'
 
