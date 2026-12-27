@@ -1,14 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { QUESTION_TYPES } from '../../data/interviewGuides'
+import { findRound } from '../../data/rounds'
 import { loadQuestionFile, useQuestionFile } from '../../hooks/useQuestionFile'
 import LoadState from './LoadState'
 
 const DIFFICULTIES = ['easy', 'medium', 'hard', 'unknown']
 
+// A room started as a round opens on that round's questions, while it is still that kind of room.
+function startingType(sharedMap) {
+  const round = findRound(sharedMap.get('round'))
+  return round?.roomType === sharedMap.get('interviewType') ? round.questionType : ''
+}
+
 export default function QuestionPicker({ sharedMap, yText, onClose }) {
   const { data: questions, failed, retry } = useQuestionFile('index')
   const [query, setQuery] = useState('')
-  const [type, setType] = useState('')
+  const [type, setType] = useState(() => startingType(sharedMap))
   const [difficulty, setDifficulty] = useState('')
   const [company, setCompany] = useState('')
   const [active, setActive] = useState(0)
@@ -39,7 +46,7 @@ export default function QuestionPicker({ sharedMap, yText, onClose }) {
       if (type && q.type !== type) return false
       if (difficulty && q.difficulty !== difficulty) return false
       if (company && !q.companies.includes(company)) return false
-      const text = [q.title, QUESTION_TYPES[q.type]?.label, ...q.topics, ...q.companies].join(' ').toLowerCase()
+      const text = [q.title, QUESTION_TYPES[q.type]?.label, ...q.topics, ...q.companies, q.source ?? ''].join(' ').toLowerCase()
       return words.every((word) => text.includes(word))
     })
     return found.sort((a, b) => startsWithPhrase(b) - startsWithPhrase(a))
@@ -195,6 +202,7 @@ export default function QuestionPicker({ sharedMap, yText, onClose }) {
                   <span style={styles.rowTitle}>{q.title}</span>
                   <span style={styles.rowMeta}>
                     {[
+                      q.source && `by ${q.source}`,
                       q.hasGuide && 'has notes',
                       q.companies.slice(0, 2).join(', ') + (q.companies.length > 2 ? ` +${q.companies.length - 2}` : ''),
                       q.difficulty !== 'unknown' && q.difficulty,

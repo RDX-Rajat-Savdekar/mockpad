@@ -3,11 +3,16 @@ import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group, Separator } from 'react-resizable-panels'
 import { INTERVIEW_TYPES, LANGUAGES } from '../data/roomOptions'
 import { useCodeRunner } from '../hooks/useCodeRunner'
+import { useOthersScorecards } from '../hooks/useOthersScorecards'
 import { useRoomLayout } from '../hooks/useRoomLayout'
+import { useRound } from '../hooks/useRound'
 import { useYjs } from '../hooks/useYjs'
+import { STORAGE_PROBLEMS, readText, removeKey, writeText } from '../utils/browserStore'
 import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
+import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
+import { buildSession, saveSession } from '../utils/sessions'
 import { pauseTimer, resetTimer, startTimer } from '../utils/timer'
 import { asColor, asRole, asRoles, asText, withClaim } from '../utils/sharedValues'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -70,6 +75,7 @@ export default function Room() {
   const prevPeersLen = useRef(0)
   const [wbApi, setWbApi] = useState(null)
   const [openedTabs, setOpenedTabs] = useState([]) // center tabs opened so far
+  const [seenFeedback, setSeenFeedback] = useState('[]')
   const [picking, setPicking] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
 
@@ -80,22 +86,48 @@ export default function Room() {
   const interviewerKey = `mockpad-interviewer-${roomId}`
   const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
+  const { round, question, chosen } = useRound({
+    sharedMap, synced, interviewType, wanted: searchParams.get('round'),
+  })
+  const feedback = useOthersScorecards(sharedMap, MY_ID)
+
   const isInterviewer = myRole === 'interviewer'
+  const roomState = { round, feedback }
+  const feedbackText = JSON.stringify(feedback)
+  const isNew = (panel) => panel.id === 'feedback' && seenFeedback !== feedbackText // until this person opens it
   const panels = {
-    side: panelsFor(SIDE_PANELS, myRole),
-    editor: panelsFor(CENTER_TABS, myRole),
-    bottom: panelsFor(BOTTOM_PANELS, myRole),
+    side: panelsFor(SIDE_PANELS, myRole, roomState).map((panel) => ({ ...panel, isNew: isNew(panel) })),
+    editor: panelsFor(CENTER_TABS, myRole, roomState),
+    bottom: panelsFor(BOTTOM_PANELS, myRole, roomState),
   }
-  const layout = useRoomLayout(roomId, interviewType, panels)
+  const layout = useRoomLayout(roomId, round, panels)
   if (joined && !openedTabs.includes(layout.editorTab)) setOpenedTabs([...openedTabs, layout.editorTab])
+
+  if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
+
+  function takeCopy() {
+    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question })
+  }
+
+  // The room is gone from the server, but this page still holds its contents. Keep them.
+  const leftRef = useRef(false)
+  const leaveEndedRoom = useEffectEvent((notice, options) => {
+    if (leftRef.current) return
+    leftRef.current = true
+    const session = doc && takeCopy()
+    const problem = session && saveSession(session)
+    if (session && !problem) clearDrafts(roomId)
+    navigate('/', { ...options, state: { notice, savedCopy: Boolean(session) && !problem, unsaved: problem ? session : undefined } })
+  })
+  useEffect(() => { clearDrafts() }, [])
 
   useEffect(() => {
     function handleTerminated() {
-      navigate('/', { replace: true, state: { notice: 'That room was closed.' } })
+      leaveEndedRoom('That room was closed.', { replace: true })
     }
     window.addEventListener('mockpad-room-terminated', handleTerminated)
     return () => window.removeEventListener('mockpad-room-terminated', handleTerminated)
-  }, [navigate])
+  }, [])
 
   // Presence
   useEffect(() => {
@@ -152,8 +184,8 @@ export default function Room() {
       if (roles[MY_ID]) {
         const role = asRole(roles[MY_ID])
         setMyRole(role)
-        if (role === 'interviewer') localStorage.setItem(interviewerKey, MY_ID)
-        else if (localStorage.getItem(interviewerKey) === MY_ID) localStorage.removeItem(interviewerKey)
+        if (role === 'interviewer') writeText(interviewerKey, MY_ID)
+        else if (readText(interviewerKey) === MY_ID) removeKey(interviewerKey)
       }
     }
     sharedMap.observe(onMapChange)
@@ -186,7 +218,7 @@ export default function Room() {
       const saved = asRoles(sharedMap.get('roles'))
       if (saved[MY_ID]) return
       const present = new Set([...awareness.getStates().values()].map(({ user }) => user?.userId))
-      const myOldId = localStorage.getItem(interviewerKey)
+      const myOldId = readText(interviewerKey)
       sharedMap.set('roles', withClaim(saved, MY_ID, present, myOldId))
     }
     sharedMap.observe(claim)
@@ -235,10 +267,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     }
   }, [synced, sharedMap, yText, searchParams])
 
-  function showToast(msg) {
+  function showToast(msg, time = 3100) {
     clearTimeout(toastTimer.current)
     setToast({ msg, key: Date.now() })
-    toastTimer.current = setTimeout(() => setToast(null), 3100)
+    toastTimer.current = setTimeout(() => setToast(null), time)
   }
 
   // Paste event toast
@@ -282,21 +314,21 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!sharedMap) return undefined
     function onMapChange(event) {
       if (!event.changes.keys.has('roomEnded')) return
-      if (sharedMap.get('roomEnded')) navigate('/', { state: { notice: 'The interview has ended and its room was deleted.' } })
+      if (sharedMap.get('roomEnded')) leaveEndedRoom('The interview has ended and its room was deleted.')
     }
     sharedMap.observe(onMapChange)
     return () => sharedMap.unobserve(onMapChange)
-  }, [sharedMap, navigate])
+  }, [sharedMap])
 
   // Brings forward what just changed, for everyone in the room.
   const onSharedChange = useEffectEvent((event) => {
     if (!joined) return // the first sync is what was there already, not news
     const { changes: { keys }, transaction: { local } } = event
     if (keys.has('output') && sharedMap.get('output') === 'Running...') layout.show('output')
-    if (keys.has('questionId') || (keys.has('questionFollowUps') && !local)) {
-      layout.show('question')
-      // Whoever picked a design question is ready to draw. Others keep the tab they chose.
-      if (local && !layout.isPhone && sharedMap.get('interviewType') === 'system-design') layout.show('whiteboard')
+    if (keys.has('questionId') || (keys.has('questionFollowUps') && !local)) layout.show('question')
+    // It gets a tab, but does not take over from what the person is doing.
+    if (!local && feedback.length < sharedScorecards(sharedMap).filter((card) => card.userId !== MY_ID).length) {
+      showToast('New feedback was shared. It is in the side panel.', 6000)
     }
   })
   useEffect(() => {
@@ -318,7 +350,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
   function handleMount(editorInstance) {
     setEditor(editorInstance)
-    editorInstance.onDidFocusEditorText(() => layout.keepEditorTab('code'))
     editorInstance.onDidPaste((e) => {
       const lines = e.range.endLineNumber - e.range.startLineNumber + 1
       sharedMap?.set('pasteEvent', { name: MY_NAME, lines, uid: MY_ID, t: Date.now() })
@@ -350,7 +381,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   function handleTypeChange(type) {
     setInterviewType(type)
     sharedMap?.set('interviewType', type)
-    if (type === 'system-design' && !layout.isPhone) layout.show('whiteboard')
+    layout.followRound()
   }
 
   function handleMyRoleChange(newRole) {
@@ -394,12 +425,20 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
   function handleCopyLink() {
     const lang = searchParams.get('lang')
     const type = searchParams.get('type')
-    const qs = [lang && `lang=${lang}`, type && `type=${type}`].filter(Boolean).join('&')
+    const qs = [lang && `lang=${lang}`, type && `type=${type}`, chosen && `round=${round.id}`].filter(Boolean).join('&')
     const url = `${window.location.origin}/room/${roomId}${qs ? `?${qs}` : ''}`
     navigator.clipboard.writeText(url).then(() => {
       setLinkCopied(true)
       setTimeout(() => setLinkCopied(false), 2000)
     }, () => showToast('Could not copy the link. Copy the page address instead.'))
+  }
+
+  function handleSaveCopy() {
+    const session = takeCopy()
+    if (!session) return showToast('Nothing to save yet.')
+    const problem = saveSession(session)
+    if (problem) showToast(STORAGE_PROBLEMS[problem], 10_000)
+    else showToast('Saved to History in this browser. Save again to update it.', 5000)
   }
 
   function handleDismissTips() {
@@ -443,6 +482,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       'swap-roles': handleRoleSwap,
       type: () => handleTypeChange(value),
       'reset-editor': () => setConfirming({ action: 'reset' }),
+      'save-copy': handleSaveCopy,
       summary: handleOpenSummary,
       help: () => setShowFeatures(true),
       end: () => setConfirming({ action: 'end' }),
@@ -497,9 +537,13 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     ? 'This run was interrupted because the person running it left or reloaded. Run it again.'
     : output
 
+  const unshared = isInterviewer && hasContent(getDraft(roomId, round.id))
+    && !sharedScorecards(sharedMap).some((card) => card.userId === MY_ID)
+
   // Everything a panel in components/room/panels.jsx can use.
   const room = {
-    doc, awareness, sharedMap, yText, editor,
+    doc, awareness, sharedMap, yText, editor, roomId, userId: MY_ID, userName: MY_NAME,
+    round, question, feedback, whiteboardApi: wbApi,
     role: myRole, isInterviewer, people: peers, interviewType, language,
     output: shownOutput, isRunning, run: handleRun, stop: stopRun,
     reset: () => setConfirming({ action: 'reset' }),
@@ -584,6 +628,9 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         role={myRole}
         onRole={handleMyRoleChange}
         onSwap={handleRoleSwap}
+        round={round}
+        chosen={chosen}
+        onSaveCopy={handleSaveCopy}
         interviewType={interviewType}
         onType={handleTypeChange}
         language={language}
@@ -621,7 +668,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       {confirming?.action === 'end' && (
         <ConfirmDialog
           title="End this interview?"
-          message="Everyone leaves, and the code, whiteboard and shared notes are deleted. Open Summary first if you want a copy."
+          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps the code, requirements and shared scorecards in its history. The whiteboard and notes are not kept, so open Summary first if you want them.`}
           confirmLabel="End interview"
           onConfirm={handleEndRoom}
           onCancel={() => setConfirming(null)}

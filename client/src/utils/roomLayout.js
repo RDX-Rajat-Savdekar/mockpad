@@ -45,22 +45,23 @@ export function parseView(raw) {
   }
 }
 
-// Panels without `roles` are for everyone. The interviewer's guide must never reach anyone else.
-export function panelsFor(panels, role) {
-  return panels.filter((panel) => !panel.roles || panel.roles.includes(role))
+// Panels without `roles` are for everyone, and ones without `when` are always there.
+// What only one role may see must never reach anyone else.
+export function panelsFor(panels, role, state) {
+  return panels.filter((panel) => (!panel.roles || panel.roles.includes(role)) && (!panel.when || panel.when(state)))
 }
 
-// The chosen panel, or the first one when it was never chosen or is not for this person.
-export function activePanel(panels, id) {
-  return panels.some((panel) => panel.id === id) ? id : panels[0].id
+// The chosen panel, or the first one when it was never chosen or this person has no such panel.
+export function activePanel(panels, id, first = panels.find((panel) => !panel.quiet).id) {
+  return panels.some((panel) => panel.id === id) ? id : first
 }
 
-// The tab an interview type opens on, for people who have not chosen one.
-export function tabForType(tabs, interviewType) {
-  return (tabs.find((tab) => tab.opensFor?.includes(interviewType)) ?? tabs[0]).id
+// The tab a round opens on, for people who have not chosen one.
+export function tabForRound(tabs, { firstTab }) {
+  return (tabs.find((tab) => (tab.opensFor ?? tab.id) === firstTab) ?? tabs[0]).id
 }
 
-// A system design round is drawn, not run, so its bottom panel starts folded away.
-export function bottomOpenForType(interviewType) {
-  return interviewType !== 'system-design'
+// Only a round that starts in the code has output to look at. Running code opens it anyway.
+export function bottomOpenForRound({ firstTab }) {
+  return firstTab === 'code'
 }

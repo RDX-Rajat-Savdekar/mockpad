@@ -182,7 +182,7 @@ mockpad/
 │   │   │   ├── AudioControls.jsx     # voice call UI
 │   │   │   ├── Timer.jsx             # shared interview timer
 │   │   │   ├── Notes.jsx             # shared note panels
-│   │   │   ├── ResourceDrawer.jsx    # LeetCode pattern reference
+│   │   │   ├── ResourcesPanel.jsx    # LeetCode pattern reference
 │   │   │   ├── SummaryModal.jsx      # Markdown export
 │   │   │   ├── CountdownOverlay.jsx
 │   │   │   ├── FeaturesModal.jsx

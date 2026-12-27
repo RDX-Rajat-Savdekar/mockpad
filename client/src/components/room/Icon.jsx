@@ -2,6 +2,9 @@
 const PATHS = {
   question: <><path d="M4 1.8h5.2L12.5 5v9.2H4z" /><path d="M9 2v3.2h3.3M6 8h4.5M6 10.8h4.5" /></>,
   guide: <><circle cx="8" cy="8" r="6.2" /><path d="m10.8 5.2-1.7 3.9-3.9 1.7 1.7-3.9z" /></>,
+  scorecard: <><path d="M3 2.2h10v11.6H3z" /><path d="m5.2 6 1 1 1.8-2M10 6h1M5.2 10.4l1 1 1.8-2M10 10.4h1" /></>,
+  requirements: <path d="M2.4 3.8h.1M2.4 8h.1M2.4 12.2h.1M5.4 3.8h8.2M5.4 8h8.2M5.4 12.2h8.2" />,
+  feedback: <><path d="M2 2.8h12v8.4H7.6L4.8 14v-2.8H2z" /><path d="M5 5.8h6M5 8.3h4" /></>,
   notes: <path d="M10.8 2.4 13.6 5.2 5.6 13.2 2.3 13.7 2.8 10.4zM9 4.2 11.8 7" />,
   resources: <path d="M8 3.8C6.6 2.7 4.5 2.4 2 2.5v10c2.5-.1 4.6.2 6 1.3 1.4-1.1 3.5-1.4 6-1.3v-10c-2.5-.1-4.6.2-6 1.3zm0 0v10" />,
   summary: <path d="M8 1.8v8M4.8 6.8 8 10l3.2-3.2M2.2 11v3h11.6v-3" />,

@@ -196,18 +196,9 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .pane-header h2 { color: var(--text-strong); font-size: var(--text-sm); }
-.pane-hint {
-  align-self: center;
-  overflow: hidden;
-  padding: 0 var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .run-actions { display: flex; align-items: center; gap: 6px; padding: 0 var(--space-2); }
 
-.side-panel .tab { padding: 0 11px; }
+.side-panel .tab { padding: 0 9px; }
 
 .tab-row-small { min-height: 31px; }
 .tab-row-small .tab { min-height: 30px; }
@@ -249,6 +240,8 @@
 .status-connection[data-status='connecting'] { color: var(--warn-text); }
 .status-connection[data-status='disconnected'] { color: var(--danger-text); }
 .status-light { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status-round { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0 var(--space-2); overflow: hidden; color: var(--text-muted); }
+.status-round strong { overflow: hidden; color: var(--text-strong); font-weight: normal; text-overflow: ellipsis; }
 .status-button { background: none; border: none; color: var(--text); font-size: var(--text-sm); cursor: pointer; }
 .status-button:hover, .status-field:hover { background: var(--surface-hover); }
 .status-label { color: var(--text-muted); }
@@ -360,7 +353,9 @@
   .title-bar[data-crowded] #people-from-title { top: 82px; }
 }
 @media (max-width: 1080px) {
-  .status-label { display: none; }
+  /* The title bar names everyone already. */
+  .status-label, .status-bar [popovertarget] { display: none; }
+  .tab { padding: 0 9px; }
 }
 
 /* ── Phones: one panel at a time, chosen in .phone-nav. The panels stay mounted,
@@ -387,14 +382,12 @@
   }
   .phone-nav button[aria-current] { border-bottom-color: var(--select); color: var(--text-strong); }
 
-  .activity-bar, .fold-button, .room-body [data-separator], .side-panel .tab-list, .tab-row-small { display: none; }
+  .activity-bar, .fold-button, .room-body [data-separator], .side-panel .tab-row, .tab-row-small { display: none; }
   #side-panel, #center-column, #question-panel, #lower-panel, #center-panel, #bottom-panel { flex: 1 1 100% !important; }
   [data-phone-area='question'] :is(#center-column, #lower-panel),
   [data-phone-area='lower'] :is(#center-column, #question-panel),
   [data-phone-area='center'] :is(#side-panel, #bottom-panel),
   [data-phone-area='bottom'] :is(#side-panel, #center-panel) { display: none !important; }
-  .side-panel .tab-row:not(:has(.pane-hint)) { display: none; }
-  .side-panel .tab-row { min-height: 28px; }
   [data-phone-area='center'] .tab-list { display: none; }
   .run-actions { flex: 1; justify-content: flex-end; }
 

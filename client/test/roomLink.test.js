@@ -6,7 +6,7 @@ const { parseRoomInput } = await import('../src/utils/roomLink.js')
 
 test('accepts IDs and room links, keeping the room settings', () => {
   assert.strictEqual(parseRoomInput(' abc-123 '), '/room/abc-123')
-  assert.strictEqual(parseRoomInput('https://mockpad.test/room/abc?lang=java&type=behavioral&other=1'), '/room/abc?lang=java&type=behavioral')
+  assert.strictEqual(parseRoomInput('https://mockpad.test/room/abc?lang=java&type=behavioral&round=behavioral&other=1'), '/room/abc?lang=java&type=behavioral&round=behavioral')
   assert.strictEqual(parseRoomInput('mockpad.test/room/abc/'), '/room/abc')
 })
 

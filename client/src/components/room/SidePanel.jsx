@@ -9,7 +9,6 @@ const CLIP = { overflow: 'hidden' }
 export default function SidePanel({ panels, room, layout }) {
   const { isPhone, sideTab, startSizes } = layout
   const minSize = isPhone ? 0 : 100
-  const hint = panels.find((panel) => panel.id === sideTab)?.hint
 
   return (
     // Inert while folded away, so Tab does not walk through controls nobody can see.
@@ -21,10 +20,8 @@ export default function SidePanel({ panels, room, layout }) {
         <Separator id="question-divider" className="divider-row" aria-label="Resize question" />
         <Panel id="lower-panel" defaultSize={`${100 - startSizes.question}%`} minSize={minSize} style={CLIP}>
           <div className="pane">
-            <Tabs label="Side panel sections" tabs={panels} active={sideTab} onSelect={layout.show}>
-              {hint && <span className="pane-hint">{hint}</span>}
-            </Tabs>
-            <PanelStack panels={panels} active={sideTab} room={room} />
+            <Tabs label="Side panel sections" tabs={panels} active={sideTab} onSelect={layout.show} />
+            <PanelStack panels={panels} active={sideTab} room={room} onUse={layout.keep} />
           </div>
         </Panel>
       </Group>

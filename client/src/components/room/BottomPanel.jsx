@@ -18,7 +18,7 @@ export default function BottomPanel({ panels, room, layout }) {
         </button>
       </Tabs>
       <div className="pane" inert={!isPhone && !bottomOpen}>
-        <PanelStack panels={panels} active={bottomTab} room={room} />
+        <PanelStack panels={panels} active={bottomTab} room={room} onUse={layout.keep} />
       </div>
     </section>
   )
