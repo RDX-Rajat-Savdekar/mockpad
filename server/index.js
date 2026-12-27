@@ -1,8 +1,9 @@
 const http = require('http')
 const { WebSocketServer } = require('ws')
-const { setupWSConnection, setPersistence, docs } = require('y-websocket/bin/utils')
+const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocket/bin/utils')
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
+const { createTelemetry } = require('./telemetry')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
 const INACTIVITY_TTL = 5 * 60 * 1000       // empty room → delete after 5 min
@@ -14,8 +15,10 @@ const MAX_TOTAL_CONN = 80
 const HEAP_WARN_MB = 120                   // Aggressive memory cleanup warning limit
 const HEAP_CHECK_MS = 30 * 1000
 const SWEEP_MS = 60 * 1000
+const MAX_TELEMETRY_BYTES = 16 * 1024
 
 const ldb = new LeveldbPersistence('./storage')
+const telemetry = createTelemetry(process.env.TELEMETRY_DIR || './telemetry-data')
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -37,6 +40,7 @@ function scheduleCompact(docName) {
   const timer = setTimeout(() => {
     compactTimers.delete(docName)
     ldb.flushDocument(docName).catch((err) => {
+      telemetry.error('server', 'PersistFlushFailed', 'scheduleCompact')
       console.error(`[persist] flush failed for ${docName}:`, err.message)
     })
   }, COMPACT_INTERVAL)
@@ -98,21 +102,45 @@ function onRoomEmpty(roomName) {
   inactivityTimers.set(roomName, timer)
 }
 
-setPersistence({
-  provider: ldb,
-  bindState: async (docName, ydoc) => {
+async function loadRoom(docName, ydoc) {
+  const startedAt = performance.now()
+  try {
     const persisted = await ldb.getYDoc(docName)
     Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(persisted))
-    // Compact on load so replay cost stays bounded
-    try { await ldb.flushDocument(docName) } catch { /* ignore */ }
+  } catch (err) {
+    telemetry.error('server', 'RoomLoadFailed', 'loadRoom')
+    console.error(`[persist] load failed for ${docName}:`, err.message)
+  }
+  telemetry.timing('room_load', performance.now() - startedAt)
 
-    ydoc.on('update', (update) => {
-      ldb.storeUpdate(docName, update).catch((err) => {
-        console.error(`[persist] storeUpdate failed for ${docName}:`, err.message)
-      })
-      scheduleCompact(docName)
+  ydoc.on('update', (update) => {
+    ldb.storeUpdate(docName, update).catch((err) => {
+      telemetry.error('server', 'PersistUpdateFailed', 'loadRoom')
+      console.error(`[persist] storeUpdate failed for ${docName}:`, err.message)
     })
-    startHardTimer(docName)
+    scheduleCompact(docName)
+  })
+  startHardTimer(docName)
+}
+
+// Attaches a socket once the room's saved state is in memory, so a client's
+// first sync already contains it.
+async function openRoom(ws, req, roomName) {
+  let doc
+  do {
+    doc = getYDoc(roomName)
+    await doc.whenLoaded
+  } while (docs.get(roomName) !== doc && ws.readyState === ws.OPEN)
+  if (ws.readyState === ws.OPEN) setupWSConnection(ws, req, { docName: roomName })
+}
+
+setPersistence({
+  provider: ldb,
+  bindState: (docName, ydoc) => {
+    // Connections wait for this promise (see openRoom). If a client wrote before
+    // the update listener existed, that write was never stored, and every later
+    // update from the same client depended on it, so the room reloaded blank.
+    ydoc.whenLoaded = loadRoom(docName, ydoc)
   },
   // Must return a Promise — y-websocket always calls .then()
   writeState: async (docName) => {
@@ -121,6 +149,20 @@ setPersistence({
     try { await ldb.flushDocument(docName) } catch { /* ignore */ }
   },
 })
+
+function receiveTelemetry(req, res) {
+  let body = ''
+  req.on('data', (chunk) => {
+    body += chunk
+    if (body.length > MAX_TELEMETRY_BYTES) req.destroy()
+  })
+  req.on('end', () => {
+    let payload
+    try { payload = JSON.parse(body) } catch { res.writeHead(400); res.end(); return }
+    res.writeHead(telemetry.ingestClient(payload) ? 204 : 429)
+    res.end()
+  })
+}
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -143,7 +185,12 @@ const server = http.createServer((req, res) => {
     return
   }
 
-  if (req.method === 'GET' && req.url.startsWith('/api/admin/status')) {
+  if (req.method === 'POST' && req.url === '/telemetry') {
+    receiveTelemetry(req, res)
+    return
+  }
+
+  if (req.method === 'GET' && req.url.startsWith('/api/admin/')) {
     const header = req.headers['x-passkey']
     const query = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams.get('passkey')
     if (header !== ADMIN_PASSKEY && query !== ADMIN_PASSKEY) {
@@ -151,6 +198,14 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }))
       return
     }
+
+    if (req.url.startsWith('/api/admin/telemetry')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, ...telemetry.summary() }))
+      return
+    }
+
+    if (!req.url.startsWith('/api/admin/status')) { res.writeHead(404); res.end(); return }
 
     const mem = process.memoryUsage()
     const roomsList = []
@@ -218,34 +273,42 @@ wss.on('connection', (ws, req) => {
   }
 
   if (totalConnections() >= MAX_TOTAL_CONN) {
+    telemetry.count('join_rejected')
     ws.close(1013, 'server at capacity')
     return
   }
 
   const existing = roomConnections.get(roomName)
   if (existing && existing.size >= MAX_CONN_PER_ROOM) {
+    telemetry.count('join_rejected')
     ws.close(1013, 'room at capacity')
     return
   }
 
   // New room while at room cap → reject (existing rooms can still accept peers)
   if (!existing && !docs.has(roomName) && docs.size >= MAX_ROOMS) {
+    telemetry.count('join_rejected')
     ws.close(1013, 'too many rooms')
     return
   }
 
+  if (!existing && !docs.has(roomName)) telemetry.count('room_opened')
   if (!roomConnections.has(roomName)) roomConnections.set(roomName, new Set())
   roomConnections.get(roomName).add(ws)
+  telemetry.count('room_joined')
+  telemetry.peak('rooms', roomConnections.size)
+  telemetry.peak('connections', totalConnections())
   clearTimeout(inactivityTimers.get(roomName))
 
-  try {
-    setupWSConnection(ws, req, { docName: roomName })
-  } catch (err) {
-    console.error(`[ws] setup failed for ${roomName}:`, err.message)
-    roomConnections.get(roomName)?.delete(ws)
-    try { ws.close() } catch { /* ignore */ }
-    return
-  }
+  // Paused, not dropped: the client sends its first sync message immediately.
+  ws.pause()
+  openRoom(ws, req, roomName)
+    .catch((err) => {
+      telemetry.error('server', 'RoomOpenFailed', 'openRoom')
+      console.error(`[ws] setup failed for ${roomName}:`, err.message)
+      ws.close(1011, 'room failed to open')
+    })
+    .finally(() => ws.resume())
 
   ws.on('close', () => {
     const conns = roomConnections.get(roomName)
@@ -300,11 +363,20 @@ setInterval(() => {
 }, HEAP_CHECK_MS)
 
 process.on('uncaughtException', (err) => {
+  telemetry.error('server', err.name || 'Error', 'uncaughtException')
   console.error('[fatal] uncaughtException:', err)
 })
 process.on('unhandledRejection', (err) => {
+  telemetry.error('server', err?.name || 'Error', 'unhandledRejection')
   console.error('[fatal] unhandledRejection:', err)
 })
+
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    telemetry.flush()
+    process.exit(0)
+  })
+}
 
 const PORT = process.env.PORT || 1234
 server.listen(PORT, () => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 // sharedMap keys: timerRunning, timerStartedAt, timerElapsed, timerDuration
 // timerDuration = null  → stopwatch (count up)
@@ -31,7 +31,7 @@ export default function Timer({ sharedMap }) {
   const [editVal, setEditVal] = useState('')
   const inputRef = useRef(null)
   // key bumped when expired so the CSS animation re-triggers on each expiry
-  const expiredKeyRef = useRef(0)
+  const [expiredKey, setExpiredKey] = useState(0)
 
   function getElapsed() {
     const isRunning = sharedMap.get('timerRunning')
@@ -71,7 +71,7 @@ export default function Timer({ sharedMap }) {
         sharedMap.set('timerRunning', false)
         sharedMap.set('timerElapsed', dur)
         sharedMap.set('timerStartedAt', null)
-        expiredKeyRef.current += 1
+        setExpiredKey((k) => k + 1)
         setExpired(true)
         setTimeout(() => setExpired(false), 2000)
       }
@@ -192,7 +192,7 @@ export default function Timer({ sharedMap }) {
         <svg
           width="26" height="26"
           style={{ flexShrink: 0, overflow: 'visible' }}
-          key={expired ? expiredKeyRef.current : 'ring'}
+          key={expired ? expiredKey : 'ring'}
         >
           {/* Track */}
           <circle cx="13" cy="13" r={RING_R} fill="none" stroke="#2a2a2a" strokeWidth="2" />

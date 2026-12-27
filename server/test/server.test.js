@@ -1,6 +1,8 @@
 const { test, before, after } = require('node:test')
 const assert = require('node:assert')
 const { fork } = require('child_process')
+const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const WebSocket = require('ws')
 
@@ -11,6 +13,7 @@ before(() => {
   return new Promise((resolve) => {
     // Start the server process
     serverProcess = fork(path.join(__dirname, '../index.js'), {
+      cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'mockpad-test-')), // never touch real room data
       env: { ...process.env, PORT: TEST_PORT, ADMIN_PASSKEY: 'asdf' },
       silent: true // suppress normal logs during test run
     })

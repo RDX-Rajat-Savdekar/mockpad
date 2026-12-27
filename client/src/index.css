@@ -95,3 +95,22 @@ body {
 .shutter-exit  { animation: cdFadeOut 0.25s ease both; }
 .num-pop       { animation: cdNum     0.15s ease both; }
 .msg-reveal    { animation: cdMsg     0.3s  ease both; }
+
+/* Admin telemetry bars */
+.telemetry-day { position: relative; outline: none; }
+.telemetry-day:hover, .telemetry-day:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.telemetry-day:hover::after, .telemetry-day:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #282A30;
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}

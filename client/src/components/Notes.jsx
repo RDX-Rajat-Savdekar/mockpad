@@ -12,7 +12,7 @@ function savePrivateNotes(text) {
 
 // Single tabbed panel — "You" tab is editable, one tab per other user who has shared.
 // Each tab label shows name + role.
-export function NotesPanel({ sharedMap, myRole, peers }) {
+export function NotesPanel({ sharedMap, myRole }) {
   const [myNotes, setMyNotes] = useState(loadPrivateNotes)
   const [isShared, setIsShared] = useState(false)
   const [othersNotes, setOthersNotes] = useState({}) // { [userId]: { name, role, text } }

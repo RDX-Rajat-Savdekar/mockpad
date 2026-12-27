@@ -71,7 +71,7 @@ export default function Room() {
   const [showFeatures, setShowFeatures] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   const prevPeersLen = useRef(0)
-  const wbApiRef = useRef(null)
+  const [wbApi, setWbApi] = useState(null)
   const runBtnRef = useRef(null)
 
   const { pcts, containerRef, onDividerMouseDown } = useVerticalResize([45, 55])
@@ -149,7 +149,7 @@ export default function Room() {
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 
-  // Role assignment + defaults after Yjs sync
+  // Role assignment + defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
     if (!synced || !sharedMap || !yText) return
     const roles = sharedMap.get('roles') ?? {}
@@ -160,19 +160,14 @@ export default function Room() {
       else if (!taken.includes('interviewee')) role = 'interviewee'
       else role = 'viewer'
       sharedMap.set('roles', { ...roles, [MY_ID]: role })
-      setMyRole(role)
-    } else {
-      setMyRole(roles[MY_ID])
     }
     if (!sharedMap.get('language')) {
       const lang = searchParams.get('lang') ?? 'python'
       sharedMap.set('language', lang)
-      setLanguage(lang)
     }
     if (!sharedMap.get('interviewType')) {
       const type = searchParams.get('type') ?? 'leetcode'
       sharedMap.set('interviewType', type)
-      setInterviewType(type)
     }
     if (searchParams.get('demo') === '1' && !sharedMap.get('demoSeeded')) {
       sharedMap.set('demoSeeded', true)
@@ -203,6 +198,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       })
     }
   }, [synced, sharedMap, yText, searchParams])
+
+  function showToast(msg) {
+    clearTimeout(toastTimer.current)
+    setToast({ msg, key: Date.now() })
+    toastTimer.current = setTimeout(() => setToast(null), 3100)
+  }
 
   // Paste event toast
   useEffect(() => {
@@ -260,12 +261,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       return () => clearTimeout(t)
     }
   }, [roomId, synced])
-
-  function showToast(msg) {
-    clearTimeout(toastTimer.current)
-    setToast({ msg, key: Date.now() })
-    toastTimer.current = setTimeout(() => setToast(null), 3100)
-  }
 
   function handleMount(editorInstance, monaco) {
     setEditor(editorInstance)
@@ -484,7 +479,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             </div>
             {/* Whiteboard */}
             <div style={{ ...styles.tabContent, display: activePanel === 'whiteboard' ? 'flex' : 'none' }}>
-              <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={(api) => { wbApiRef.current = api }} />
+              <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
             </div>
           </div>
         </Panel>
@@ -502,7 +497,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             <div style={styles.dragHandle} onMouseDown={(e) => onDividerMouseDown(0, e)} />
 
             <div style={{ ...styles.section, height: `${pcts[1]}%` }}>
-              <NotesPanel sharedMap={sharedMap} myRole={myRole} peers={peers} />
+              <NotesPanel sharedMap={sharedMap} myRole={myRole} />
             </div>
 
           </div>
@@ -551,7 +546,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
           sharedMap={sharedMap}
           editor={editor}
           peers={peers}
-          wbApi={wbApiRef.current}
+          wbApi={wbApi}
         />
       )}
 
