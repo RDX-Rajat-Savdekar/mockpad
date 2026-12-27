@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
 import Editor from '../components/Editor'
-import Whiteboard from '../components/Whiteboard'
 import ResourceDrawer from '../components/ResourceDrawer'
 import Timer from '../components/Timer'
 import { NotesPanel } from '../components/Notes'
@@ -11,8 +10,11 @@ import { useYjs } from '../hooks/useYjs'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import CountdownOverlay from '../components/CountdownOverlay'
 import TipsModal from '../components/TipsModal'
-import SummaryModal from '../components/SummaryModal'
 import FeaturesModal from '../components/FeaturesModal'
+import Loading from '../components/Loading'
+
+const Whiteboard = lazy(() => import('../components/Whiteboard'))
+const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
 function useVerticalResize(initial) {
   const [pcts, setPcts] = useState(initial)
@@ -57,6 +59,7 @@ export default function Room() {
 
   const [language, setLanguage] = useState(searchParams.get('lang') ?? 'python')
   const [output, setOutput] = useState('')
+  const [runnerLeft, setRunnerLeft] = useState(false)
   const [interviewType, setInterviewType] = useState(searchParams.get('type') ?? 'leetcode')
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
@@ -72,14 +75,15 @@ export default function Room() {
   const [linkCopied, setLinkCopied] = useState(false)
   const prevPeersLen = useRef(0)
   const [wbApi, setWbApi] = useState(null)
+  const [whiteboardOpened, setWhiteboardOpened] = useState(false)
   const runBtnRef = useRef(null)
 
   const { pcts, containerRef, onDividerMouseDown } = useVerticalResize([45, 55])
-  const { runCode, isRunning } = useCodeRunner()
   const { doc, awareness, yText, synced, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
+  const { runCode, stopRun, isRunning } = useCodeRunner(synced ? language : null)
 
   useEffect(() => {
     function handleTerminated() {
@@ -148,6 +152,23 @@ export default function Room() {
     onMapChange()
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
+
+  // Reloading or leaving mid-run means its result will never arrive. This is worked out
+  // here, not written to the room, so a runner who only lost connection can still finish.
+  useEffect(() => {
+    if (!awareness || !sharedMap) return undefined
+    function check() {
+      const runner = sharedMap.get('runner')
+      setRunnerLeft(runner !== undefined && !awareness.getStates().has(runner))
+    }
+    awareness.on('change', check)
+    sharedMap.observe(check)
+    check()
+    return () => {
+      awareness.off('change', check)
+      sharedMap.unobserve(check)
+    }
+  }, [awareness, sharedMap])
 
   // Role assignment + defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
@@ -310,11 +331,24 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     sharedMap?.set('roles', swapped)
   }
 
+  function handleOpenWhiteboard() {
+    setWhiteboardOpened(true)
+    setActivePanel('whiteboard')
+  }
+
+  // The summary exports the drawing from the mounted whiteboard.
+  function handleOpenSummary() {
+    setWhiteboardOpened(true)
+    setShowSummary(true)
+  }
+
   async function handleRun() {
     const code = editor?.getValue() ?? ''
+    sharedMap?.set('runner', doc.clientID)
     sharedMap?.set('output', 'Running...')
-    const result = await runCode(code, language)
+    const result = await runCode(code, language, (status) => sharedMap?.set('output', status))
     sharedMap?.set('output', result)
+    sharedMap?.delete('runner')
   }
 
   function handleReset() {
@@ -367,6 +401,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       </div>
     )
   }
+
+  const shownOutput = runnerLeft && connStatus === 'connected'
+    ? 'This run was interrupted because the person running it left or reloaded. Run it again.'
+    : output
 
   return (
     <div style={styles.container}>
@@ -438,7 +476,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         <button onClick={() => setShowResources(v => !v)} style={styles.iconBtn}>
           Resources
         </button>
-        <button onClick={() => setShowSummary(true)} style={styles.iconBtn}>
+        <button onClick={handleOpenSummary} style={styles.iconBtn}>
           Summary
         </button>
         <button onClick={handleCopyLink} style={styles.copyLinkBtn} title="Copy room link">
@@ -452,6 +490,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             End Interview
           </button>
         )}
+        <button onClick={stopRun} disabled={!isRunning} style={styles.stopButton(isRunning)}>■ Stop</button>
         <button
           ref={runBtnRef}
           onClick={handleRun}
@@ -471,15 +510,19 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
             {/* Panel tab bar */}
             <div style={styles.panelTabs}>
               <button onClick={() => setActivePanel('code')} style={styles.panelTab(activePanel === 'code')}>Code</button>
-              <button onClick={() => setActivePanel('whiteboard')} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
+              <button onClick={handleOpenWhiteboard} style={styles.panelTab(activePanel === 'whiteboard')}>Whiteboard</button>
             </div>
             {/* Editor — keep mounted so Monaco doesn't lose state */}
             <div style={{ ...styles.tabContent, display: activePanel === 'code' ? 'flex' : 'none' }}>
               <Editor language={language} onMount={handleMount} readOnly={myRole === 'viewer'} />
             </div>
-            {/* Whiteboard */}
+            {/* Whiteboard: loaded when first opened, then kept mounted */}
             <div style={{ ...styles.tabContent, display: activePanel === 'whiteboard' ? 'flex' : 'none' }}>
-              <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
+              {whiteboardOpened && (
+                <Suspense fallback={<Loading text="Loading whiteboard…" />}>
+                  <Whiteboard doc={doc} awareness={awareness} userId={MY_ID} onApi={setWbApi} />
+                </Suspense>
+              )}
             </div>
           </div>
         </Panel>
@@ -491,7 +534,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
             <div style={{ ...styles.section, height: `${pcts[0]}%` }}>
               <div style={styles.panelLabel}>Output</div>
-              <pre style={styles.outputText}>{output || 'Hit Run to see output here'}</pre>
+              <pre style={styles.outputText}>{shownOutput || 'Hit Run to see output here'}</pre>
             </div>
 
             <div style={styles.dragHandle} onMouseDown={(e) => onDividerMouseDown(0, e)} />
@@ -538,16 +581,18 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
 
       {showSummary && (
-        <SummaryModal
-          onClose={() => setShowSummary(false)}
-          roomId={roomId}
-          interviewType={interviewType}
-          language={language}
-          sharedMap={sharedMap}
-          editor={editor}
-          peers={peers}
-          wbApi={wbApi}
-        />
+        <Suspense fallback={<Loading text="Loading summary…" style={styles.overlay} />}>
+          <SummaryModal
+            onClose={() => setShowSummary(false)}
+            roomId={roomId}
+            interviewType={interviewType}
+            language={language}
+            sharedMap={sharedMap}
+            editor={editor}
+            peers={peers}
+            wbApi={wbApi}
+          />
+        </Suspense>
       )}
 
     </div>
@@ -671,11 +716,20 @@ const styles = {
     border: 'none',
     borderRadius: '4px',
     padding: '5px 16px',
+    minWidth: '104px',
     fontSize: '13px',
     cursor: running ? 'default' : 'pointer',
     fontWeight: 'bold',
     transition: 'background 0.2s',
   }),
+
+  stopButton: (running) => ({
+    background: '#3a1a1a', border: '1px solid #8b2020', borderRadius: '4px',
+    color: '#ff6b6b', fontSize: '13px', padding: '4px 14px', fontWeight: 'bold',
+    cursor: running ? 'pointer' : 'default', opacity: running ? 1 : 0.4,
+  }),
+
+  overlay: { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgba(0,0,0,0.75)', color: '#fff' },
 
   main: { flex: 1, overflow: 'hidden' },
   fill: { height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
