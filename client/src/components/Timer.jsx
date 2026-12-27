@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { pauseTimer, resetTimer, setTimerDuration, startTimer, timerElapsed } from '../utils/timer'
+import { pauseTimer, resetTimer, setTimerDuration, startTimer, timerDuration, timerElapsed } from '../utils/timer'
 import Icon from './room/Icon'
 import '../styles/timer.css'
 
@@ -53,7 +53,7 @@ export default function Timer({ sharedMap }) {
   useEffect(() => {
     const id = setInterval(() => {
       const elapsed = timerElapsed(sharedMap)
-      const dur = sharedMap.get('timerDuration') ?? null
+      const dur = timerDuration(sharedMap)
       setDisplay(computeDisplay(elapsed, dur))
       setRatio(computeRatio(elapsed, dur))
 
@@ -73,8 +73,8 @@ export default function Timer({ sharedMap }) {
   // Observe remote changes
   useEffect(() => {
     function onMapChange() {
-      const isRunning = sharedMap.get('timerRunning') ?? false
-      const dur       = sharedMap.get('timerDuration') ?? null
+      const isRunning = Boolean(sharedMap.get('timerRunning'))
+      const dur       = timerDuration(sharedMap)
       const elapsed   = timerElapsed(sharedMap)
       setRunning(isRunning)
       setDuration(dur)

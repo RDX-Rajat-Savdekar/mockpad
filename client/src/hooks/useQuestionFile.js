@@ -6,7 +6,7 @@ const cache = new Map() // path → promise
 
 export function loadQuestionFile(path) {
   // The question id comes from the shared document, which anyone in the room can write.
-  if (!/^(index|(prompt|guide|followups)\/[a-z0-9-]+)$/.test(path)) {
+  if (!/^(index|(prompt|guide|followups)\/[a-z0-9-]+|followups\/[a-z0-9-]+\/\d{1,3})$/.test(path)) {
     return Promise.reject(new Error('Unknown question'))
   }
   if (!cache.has(path)) {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { asNote } from '../utils/sharedValues'
 import { getUserId, getUsername } from '../utils/roomId'
 import RoleName from './room/RoleName'
 import '../styles/notes.css'
@@ -39,7 +40,8 @@ export function NotesPanel({ sharedMap, myRole }) {
       sharedMap.forEach((value, key) => {
         if (!key.startsWith('sharedNotes-') || key === `sharedNotes-${MY_ID}`) return
         const uid = key.replace('sharedNotes-', '')
-        next[uid] = value
+        const note = asNote(value)
+        if (note) next[uid] = note
       })
       setOthersNotes(next)
     }
@@ -48,7 +50,8 @@ export function NotesPanel({ sharedMap, myRole }) {
       event.changes.keys.forEach((change, key) => {
         if (!key.startsWith('sharedNotes-') || key === `sharedNotes-${MY_ID}`) return
         const uid = key.replace('sharedNotes-', '')
-        if (change.action === 'delete') {
+        const note = asNote(sharedMap.get(key))
+        if (change.action === 'delete' || !note) {
           setOthersNotes(prev => {
             const next = { ...prev }
             delete next[uid]
@@ -56,7 +59,7 @@ export function NotesPanel({ sharedMap, myRole }) {
           })
           setActiveTab(prev => prev === uid ? MY_ID : prev)
         } else {
-          setOthersNotes(prev => ({ ...prev, [uid]: sharedMap.get(key) }))
+          setOthersNotes(prev => ({ ...prev, [uid]: note }))
         }
       })
     }
