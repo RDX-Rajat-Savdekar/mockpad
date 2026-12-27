@@ -3,6 +3,7 @@ const assert = require('node:assert')
 const fs = require('fs')
 const http = require('http')
 const os = require('os')
+const net = require('net')
 const path = require('path')
 const { createAi } = require('../ai')
 
@@ -152,9 +153,24 @@ test('stays off when something needed is missing', async () => {
     // An allowed origin, so the answer is about the provider.
     const { call } = await start({ openai: says('ok'), env: { ...(env.NODE_ENV && env.AI_PROVIDER && { AI_ALLOWED_ORIGINS: ORIGIN }), ...env } })
     const res = await call('/ai/status')
-    if (env.NODE_ENV && !env.AI_PROVIDER) assert.equal(res.status, 403)
-    else assert.deepEqual(await res.json(), { available: false }, JSON.stringify(env))
+    assert.deepEqual(await res.json(), { available: false }, JSON.stringify(env))
+    assert.equal((await call('/ai/ask', {})).status, 503)
   }
+})
+
+test('unfinished requests cannot pile up', async () => {
+  const { base, call } = await start({ openai: says('ok') })
+  const { hostname, port } = new URL(base)
+  const open = Array.from({ length: 10 }, () => {
+    const socket = net.connect(port, hostname)
+    socket.write(`POST /ai/ask HTTP/1.1\r\nHost: x\r\nOrigin: ${ORIGIN}\r\nContent-Length: 1000\r\n\r\n{`)
+    return socket
+  })
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert.match((await (await call('/ai/unlock', { room: 'open', code: CODE })).json()).error, /busy/)
+  for (const socket of open) socket.destroy()
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert.equal((await call('/ai/unlock', { room: 'open', code: CODE })).status, 204)
 })
 
 test('only allowed sites can use it', async () => {

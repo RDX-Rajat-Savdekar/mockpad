@@ -17,6 +17,8 @@ const PROVIDERS = { openai: createOpenAi, 'claude-cli': createClaudeCli }
 const UNLOCKED_FOR_MS = 90 * 60 * 1000 // as long as a room can live
 const MAX_UNLOCKED = 100
 const MAX_BODY_BYTES = 400 * 1024
+const MAX_READING = 10 // requests being received, so unfinished ones cannot fill the memory
+const READ_LIMIT_MS = 15_000
 const MAX_REPLY_CHARS = 16_000
 const MAX_AT_ONCE = 4
 const ANSWER_LIMIT_MS = 90_000
@@ -38,7 +40,21 @@ function chooseProvider(env) {
   return provider
 }
 
-function readJson(req) {
+let reading = 0
+
+async function readJson(req) {
+  if (reading >= MAX_READING) throw new AiError('The assistant is busy. Try again in a moment.')
+  reading += 1
+  const timer = setTimeout(() => req.destroy(), READ_LIMIT_MS)
+  try {
+    return await receiveJson(req)
+  } finally {
+    clearTimeout(timer)
+    reading -= 1
+  }
+}
+
+function receiveJson(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
     let size = 0
@@ -50,6 +66,7 @@ function readJson(req) {
       } else chunks.push(chunk)
     })
     req.on('error', reject)
+    req.on('close', () => reject(new AiError('The request was cut off.'))) // no effect once it was read
     req.on('end', () => {
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { reject(new AiError('The request was not readable.')) }
     })
@@ -182,13 +199,21 @@ function createAi({ env, isRoomOpen, usageFile }) {
     const [path, query] = req.url.split('?')
     if (!path.startsWith('/ai/')) return false
 
+    // Nothing here to protect, and a refusal would look like a broken server to the page.
+    if (provider.off) {
+      if (req.method === 'OPTIONS') reply(res, 204)
+      else if (req.method === 'GET' && path === '/ai/status') reply(res, 200, { available: false })
+      else reply(res, 503, { error: 'No assistant is set up on this server.' })
+      return true
+    }
+
     const { origin } = req.headers
     res.removeHeader('Access-Control-Allow-Origin')
     res.setHeader('Vary', 'Origin')
     if (!originAllowed(origin)) { reply(res, 403, { error: 'This site may not use the assistant.' }); return true }
     res.setHeader('Access-Control-Allow-Origin', origin)
 
-    const available = !provider.off && (!provider.localOnly || isLocal(req))
+    const available = !provider.localOnly || isLocal(req)
     const route = `${req.method} ${path}`
     if (req.method === 'OPTIONS') reply(res, 204)
     else if (route === 'GET /ai/status') {

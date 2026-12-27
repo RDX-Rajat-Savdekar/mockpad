@@ -6,6 +6,7 @@ const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
 const { createTelemetry } = require('./telemetry')
 const { createAi } = require('./ai')
+const { createEndedRooms } = require('./endedRooms')
 const { createVoice, VOICE_PATH } = require('./voice')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
@@ -19,7 +20,7 @@ const HEAP_WARN_MB = 120                   // Aggressive memory cleanup warning 
 const HEAP_CHECK_MS = 30 * 1000
 const SWEEP_MS = 60 * 1000
 const MAX_TELEMETRY_BYTES = 16 * 1024
-const MAX_ENDED_ROOMS = 2000
+const MAX_END_ROOM_BYTES = 4 * 1024
 const REJOIN_BLOCK_MS = Number(process.env.REJOIN_BLOCK_MS) || 15 * 1000 // nobody can reopen a room this soon
 
 const ldb = new LeveldbPersistence('./storage')
@@ -35,7 +36,7 @@ const hardTimers = new Map()
 const compactTimers = new Map()
 const roomCreatedAt = new Map()
 const terminatedRooms = new Set()
-const endedRooms = new Map() // roomName -> when it was ended, oldest first
+const endedRooms = createEndedRooms(path.join(DATA_DIR, 'ended-rooms.json'))
 
 const ai = createAi({
   env: process.env,
@@ -61,22 +62,11 @@ function scheduleCompact(docName) {
   compactTimers.set(docName, timer)
 }
 
-// Someone who was in a room before it ended still holds its contents, and would put them
-// back by reconnecting. `joinedMsAgo` is how long ago they joined, by their own clock.
-function wasInEndedRoom(roomName, joinedMsAgo) {
-  return Date.now() - Number(joinedMsAgo || NaN) < endedRooms.get(roomName)
-}
-
-function rememberEnded(roomName) {
-  endedRooms.delete(roomName)
-  endedRooms.set(roomName, Date.now())
-  if (endedRooms.size > MAX_ENDED_ROOMS) endedRooms.delete(endedRooms.keys().next().value)
-}
-
 // `ended` means on purpose or out of time, not just left empty: coming back to a room that
 // was only left empty may restore it.
 async function deleteRoom(roomName, reason, { ended = false } = {}) {
-  if (ended) rememberEnded(roomName)
+  // Only real rooms, so requests with made-up names cannot fill the list.
+  if (ended && roomCreatedAt.has(roomName)) endedRooms.add(roomName)
   terminatedRooms.add(roomName)
   setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
 
@@ -273,7 +263,10 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && req.url === '/end-room') {
     let body = ''
-    req.on('data', chunk => { body += chunk })
+    req.on('data', (chunk) => {
+      body += chunk
+      if (body.length > MAX_END_ROOM_BYTES) req.destroy()
+    })
     req.on('end', async () => {
       try {
         const { roomId } = JSON.parse(body)
@@ -314,7 +307,7 @@ wss.on('connection', (ws, req) => {
     return
   }
 
-  if (terminatedRooms.has(roomName) || wasInEndedRoom(roomName, joinedMsAgo)) {
+  if (terminatedRooms.has(roomName) || endedRooms.includes(roomName, joinedMsAgo)) {
     ws.close(4000, 'room terminated')
     return
   }
