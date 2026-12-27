@@ -159,6 +159,26 @@ PORT=1234                              # defaults to 1234
 ADMIN_PASSKEY=<your-secret>            # ⚠️ required in production — see Security
 ```
 
+### Assistant for AI coding rounds
+
+The round works without an assistant. To turn one on, set these on the server:
+
+| Variable | Meaning |
+|---|---|
+| `AI_PROVIDER` | `openai` or `claude-cli`. Off if empty. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Both needed for `openai`. |
+| `OPENAI_REASONING_EFFORT` | Optional, passed on as is. |
+| `OPENAI_BASE_URL` | Optional. Must use https unless it is on this computer. |
+| `AI_ACCESS_CODE` | Needed for `openai`. At least 16 characters, different from the admin passkey. An interviewer enters it to unlock one room. |
+| `AI_ALLOWED_ORIGINS` | Sites that may use the assistant, separated by commas. Needed in production. Elsewhere it defaults to localhost. |
+| `AI_LIMIT_PERSON_HOUR`, `AI_LIMIT_ROOM_HOUR`, `AI_LIMIT_DAY` | Questions allowed. Default 30, 50 and 200 (the whole server). |
+| `AI_MAX_OUTPUT_TOKENS` | Longest answer, including reasoning. Default 3000. |
+| `CLAUDE_CLI_MODEL`, `CLAUDE_CLI_PATH` | Optional, for `claude-cli`. Default `haiku` and `claude`. |
+
+`claude-cli` uses the `claude` command on your own computer, without tools. It refuses to run when `NODE_ENV=production` and only answers browsers on the same computer: `AI_PROVIDER=claude-cli npm start`.
+
+Open a room with `?round=ai-closed` or `?round=ai-open`. To check the projects after changing one, run `PYTHON=python3 node scripts/check-ai-projects.mjs` in `client/` with pytest installed.
+
 ### Other commands
 
 ```bash
