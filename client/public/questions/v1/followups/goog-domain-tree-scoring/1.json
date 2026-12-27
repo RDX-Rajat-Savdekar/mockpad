@@ -1,0 +1,1 @@
+"Feature pivot — subtree sum for every domain: add each score into itself and all parents' running totals, or build a label trie and do one post-order DFS"

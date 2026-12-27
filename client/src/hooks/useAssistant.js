@@ -5,6 +5,8 @@ import { API_BASE } from '../utils/server'
 
 const SHARE_EVERY_MS = 200
 const HISTORY = 8
+const MAX_CHARS = 4000 // of each earlier message
+const MAX_FILES_CHARS = 60_000 // together, the same as the server's limit
 
 export function describeTests(result) {
   if (!result) return ''
@@ -26,7 +28,16 @@ function toHistory(log) {
   return log
     .filter((e) => (e.type === 'question' || (e.type === 'reply' && e.status !== 'failed')) && e.text)
     .slice(-HISTORY)
-    .map((e) => ({ role: e.type === 'question' ? 'user' : 'assistant', content: e.text }))
+    .map((e) => ({ role: e.type === 'question' ? 'user' : 'assistant', content: e.text.slice(0, MAX_CHARS) }))
+}
+
+function clipFiles(files) {
+  let left = MAX_FILES_CHARS
+  return Object.fromEntries(Object.entries(files).map(([path, content]) => {
+    const kept = content.slice(0, left)
+    left -= kept.length
+    return [path, kept]
+  }))
 }
 
 // The service answers with one JSON object per line.
@@ -109,7 +120,7 @@ export function useAssistant({ doc, roomId, me, unlockedAt }) {
         question,
         task: describeTask(round),
         tests: describeTests(readTests(roundOf(doc).get('tests'))),
-        files: readFiles(filesOf(doc).toJSON()),
+        files: clipFiles(readFiles(filesOf(doc))),
         history: toHistory(log),
       }, stop.signal)
       if (!res.ok) {

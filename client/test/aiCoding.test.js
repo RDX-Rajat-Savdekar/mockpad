@@ -100,10 +100,14 @@ test('nonsense written by another browser is ignored', () => {
   assert.equal(readRound({ current: 5 }), null)
   const round = readRound({ current: { projectId: 'tide-watch', startedAt: {} }, step: 99, change: { title: {}, text: [] } })
   assert.deepEqual([round.step, round.startedAt, round.change], [3, 0, { title: '', text: '' }])
-  assert.deepEqual(readFiles({ 'a.py': 'ok', 'b.py': 5, '../c.py': 'x' }), { 'a.py': 'ok' })
+  const files = new Y.Doc().getMap('f')
+  for (const [path, value] of [['a.py', new Y.Text('ok')], ['b.py', 5], ['c.py', 'plain'], ['d.py', new Y.Map()], ['../e.py', new Y.Text('x')]]) files.set(path, value)
+  assert.deepEqual(readFiles(files), { 'a.py': 'ok' })
   assert.deepEqual(readLog([null, 5, {}, { id: 'a', name: {} }]).map((e) => e.name), ['Someone'])
   assert.equal(readTests('x'), null)
-  assert.deepEqual(readTests({ tests: [null, { id: 'a', message: {} }] }).tests, [{ id: 'a', status: '', message: '', ms: 0 }])
+  assert.deepEqual(readTests({ tests: [null, { id: 'a', message: {} }] }).tests, [{ id: 'a', status: '', message: '' }])
+  const huge = readTests({ output: 'x'.repeat(1e6), error: 'x'.repeat(1e6), tests: Array(5000).fill({ id: 'i'.repeat(1e4), status: 's'.repeat(1e4), message: 'm'.repeat(1e4) }) })
+  assert.ok(JSON.stringify(huge).length < 120_000)
 })
 
 test('nothing for the interviewer is in the part everyone loads', () => {

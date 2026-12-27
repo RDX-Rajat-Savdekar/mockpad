@@ -2,6 +2,7 @@
 const starter = import.meta.glob('./*/starter/**/*', { query: '?raw', import: 'default' })
 const change = import.meta.glob('./*/change/**/*', { query: '?raw', import: 'default' })
 const reference = import.meta.glob('./*/reference/**/*', { query: '?raw', import: 'default' })
+const changeText = import.meta.glob('./*/change.js', { import: 'default' })
 const notes = import.meta.glob('./*/notes.js', { import: 'default' })
 
 async function loadFiles(modules, id, folder) {
@@ -17,10 +18,11 @@ export const loadStarter = (id) => loadFiles(starter, id, 'starter')
 // For the interviewer's browser only. These are static files on a public site, so this
 // keeps them off the candidate's screen, not away from someone who goes looking.
 export async function loadInterviewerPack(id) {
-  const [text, changeFiles, referenceFiles] = await Promise.all([
+  const [text, changed, changeFiles, referenceFiles] = await Promise.all([
     notes[`./${id}/notes.js`](),
+    changeText[`./${id}/change.js`]?.(),
     loadFiles(change, id, 'change'),
     loadFiles(reference, id, 'reference'),
   ])
-  return { ...text, changeFiles, referenceFiles }
+  return { ...text, change: changed, changeFiles, referenceFiles }
 }

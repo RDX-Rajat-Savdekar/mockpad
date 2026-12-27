@@ -16,7 +16,7 @@ const PROVIDERS = { openai: createOpenAi, 'claude-cli': createClaudeCli }
 const MIN_CODE_LENGTH = 16
 const UNLOCKED_FOR_MS = 90 * 60 * 1000 // as long as a room can live
 const MAX_UNLOCKED = 100
-const MAX_BODY_BYTES = 200 * 1024
+const MAX_BODY_BYTES = 400 * 1024
 const MAX_REPLY_CHARS = 16_000
 const MAX_AT_ONCE = 4
 const ANSWER_LIMIT_MS = 90_000
@@ -73,7 +73,7 @@ function createAi({ env, isRoomOpen, usageFile }) {
   })
   const codeHash = provider.paid ? sha256(env.AI_ACCESS_CODE) : null
   const unlocked = new Map() // room -> when it locks again
-  const asking = new Set() // people with a question in progress
+  const asking = new Map() // person → what stops their answer
 
   const isUnlocked = (room) => !provider.paid || unlocked.get(room) > Date.now()
 
@@ -114,16 +114,20 @@ function createAi({ env, isRoomOpen, usageFile }) {
     if (!isUnlocked(room)) return reply(res, 401, { error: 'The assistant is locked. The interviewer can unlock it with the access code.' })
 
     const personKey = `${room} ${person}`
-    if (asking.has(personKey)) return reply(res, 429, { error: 'Wait for the current answer first.' })
-    if (asking.size >= MAX_AT_ONCE) return reply(res, 429, { error: 'The assistant is busy. Try again in a moment.' })
+    if (!asking.has(personKey) && asking.size >= MAX_AT_ONCE) return reply(res, 429, { error: 'The assistant is busy. Try again in a moment.' })
     try {
       limits.take(room, person)
     } catch (err) {
       return reply(res, 429, { error: err.message })
     }
-    asking.add(personKey)
 
+    // One answer at a time each. After Stop, the next question can arrive before this
+    // server has noticed, so a new question ends the old answer instead of being refused.
     const stop = new AbortController()
+    asking.get(personKey)?.abort()
+    asking.set(personKey, stop)
+    const stopped = new Promise((_, reject) => { stop.signal.addEventListener('abort', () => reject(stop.signal.reason)) })
+    stopped.catch(() => {})
     let tooSlow = false
     const giveUp = () => { tooSlow = true; stop.abort() }
     const deadline = setTimeout(giveUp, ANSWER_LIMIT_MS)
@@ -142,7 +146,10 @@ function createAi({ env, isRoomOpen, usageFile }) {
       let left = MAX_REPLY_CHARS
       let cut
       for (;;) {
-        const { value, done } = await answer.next()
+        const next = answer.next()
+        next.catch(() => {})
+        // A provider can take a moment to stop, and the person may already ask again.
+        const { value, done } = await Promise.race([next, stopped])
         if (done) { cut = value; break }
         clearTimeout(silence)
         silence = setTimeout(giveUp, SILENCE_LIMIT_MS)
@@ -161,7 +168,7 @@ function createAi({ env, isRoomOpen, usageFile }) {
       clearTimeout(silence)
       stop.abort() // also ends an answer that was cut short here
       answer.return().catch(() => {})
-      asking.delete(personKey)
+      if (asking.get(personKey) === stop) asking.delete(personKey)
       res.end()
     }
   }

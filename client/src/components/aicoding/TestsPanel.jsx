@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { asText } from '../../utils/sharedValues'
 import { isTestFile } from './round'
 
 const OUTCOMES = {
@@ -30,7 +31,7 @@ function byFile(tests) {
 export default function TestsPanel({ files, starter, tests, runner, testRunner, canEdit, isPresent }) {
   const [closed, setClosed] = useState(false)
   const mine = runner.status !== null
-  const other = !mine && testRunner && isPresent(testRunner.client) ? String(testRunner.name) : null
+  const other = !mine && testRunner && isPresent(testRunner.client) ? asText(testRunner.name, 'Someone') : null
   const interrupted = !mine && !other && Boolean(testRunner)
   const changed = Object.keys(starter).filter((path) => isTestFile(path) && files[path] !== starter[path])
   const passed = tests?.tests.filter((t) => t.status === 'passed').length

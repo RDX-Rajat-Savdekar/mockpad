@@ -109,7 +109,7 @@ export default function ProjectWorkspace({ doc, awareness, me, round, files, tes
               awareness={awareness}
               readOnly={!canEdit}
               onPaste={onPaste}
-              onRun={runner.run}
+              onRun={canEdit && !runner.status ? runner.run : null}
             />
           ) : <p className="ai-empty">Choose a file to open it.</p>}
         </div>

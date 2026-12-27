@@ -29,7 +29,7 @@ export default function ProjectEditor({ path, yText, awareness, readOnly, onPast
 
   function handleMount(editor, monaco) {
     editor.onDidPaste(({ range }) => actions.current.onPaste(range.endLineNumber - range.startLineNumber + 1))
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => actions.current.onRun())
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => actions.current.onRun?.())
     setMounted({ editor, monaco })
   }
 
