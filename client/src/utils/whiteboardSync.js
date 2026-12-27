@@ -34,8 +34,9 @@ export function isDrawable(el, id) {
   return Boolean(el) && el.id === id && SHAPES.has(el.type)
     && [el.x, el.y, el.width, el.height, el.angle, el.version, el.versionNonce].every(Number.isFinite)
     && Array.isArray(el.groupIds) && (el.boundElements == null || Array.isArray(el.boundElements))
-    && (!LINES.has(el.type) || (Array.isArray(el.points) && el.points.every(isPoint)))
+    && (!LINES.has(el.type) || (Array.isArray(el.points) && el.points.length > 0 && el.points.every(isPoint)))
     && (el.type !== 'text' || typeof el.text === 'string')
+    && (el.name == null || typeof el.name === 'string') // frames
 }
 
 function byStackingOrder(a, b) {

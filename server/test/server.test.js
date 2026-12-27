@@ -7,6 +7,7 @@ const path = require('path')
 const WebSocket = require('ws')
 
 const TEST_PORT = 12345
+const SHORT_BLOCK_MS = 300
 let serverProcess
 
 before(() => {
@@ -14,7 +15,7 @@ before(() => {
     // Start the server process
     serverProcess = fork(path.join(__dirname, '../index.js'), {
       cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'mockpad-test-')), // never touch real room data
-      env: { ...process.env, PORT: TEST_PORT, ADMIN_PASSKEY: 'asdf' },
+      env: { ...process.env, PORT: TEST_PORT, ADMIN_PASSKEY: 'asdf', REJOIN_BLOCK_MS: SHORT_BLOCK_MS },
       silent: true // suppress normal logs during test run
     })
 
@@ -110,4 +111,31 @@ test('WebSocket connects and adds to connection count', async () => {
   })
   const final = await res3.json()
   assert.strictEqual(final.system.totalConnections, initialConns)
+})
+
+// Resolves with the close code, or 'open' if the socket is still open after a moment.
+function join(room, query = '') {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://localhost:${TEST_PORT}/${room}${query}`)
+    const timer = setTimeout(() => { resolve('open'); ws.close() }, 300)
+    ws.on('close', (code) => { clearTimeout(timer); resolve(code) })
+  })
+}
+const endRoom = (roomId) => fetch(`http://localhost:${TEST_PORT}/end-room`, { method: 'POST', body: JSON.stringify({ roomId }) })
+
+test('ending a room tells everyone in it that it ended', async () => {
+  const ws = new WebSocket(`ws://localhost:${TEST_PORT}/ended-live`)
+  await new Promise((resolve) => ws.on('open', resolve))
+  const closed = new Promise((resolve) => ws.on('close', resolve))
+  assert.strictEqual((await endRoom('ended-live')).status, 200)
+  assert.strictEqual(await closed, 4000)
+})
+
+test('long after a room ended, only people who were in it are refused', async () => {
+  await endRoom('ended-old')
+  await new Promise((resolve) => setTimeout(resolve, SHORT_BLOCK_MS + 200))
+  assert.strictEqual(await join('ended-old', '?joinedMsAgo=60000'), 4000)
+  assert.strictEqual(await join('ended-old'), 'open')
+  assert.strictEqual(await join('ended-old', '?joinedMsAgo=100'), 'open')
+  assert.strictEqual(await join('never-ended', '?joinedMsAgo=60000'), 'open')
 })
