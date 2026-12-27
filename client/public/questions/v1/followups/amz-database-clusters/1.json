@@ -1,0 +1,1 @@
+"Sparse graph, N huge — adjacency list, O(V+E), not scan N²"

@@ -1,0 +1,1 @@
+"Minimum layover of k — check earliest[src] + k <= depart; decide whether the buffer applies at the origin"
