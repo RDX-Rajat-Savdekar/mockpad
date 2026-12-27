@@ -1,0 +1,108 @@
+/* Starts below both toolbars and ends above the status bar, so the bubble never sits on Run. */
+.voice-rail {
+  position: fixed;
+  inset: 88px 12px 36px;
+  z-index: 900;
+  pointer-events: none;
+  font-family: var(--font, Menlo, Monaco, Consolas, 'Courier New', monospace);
+}
+
+.voice-bubble {
+  --level: 0;
+  position: absolute;
+  top: calc((100% - 56px) * var(--y));
+  left: calc(100% - 56px);
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-control, #555);
+  background: var(--surface-bar, #2d2d2d);
+  color: var(--text, #d4d4d4);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  transition: top 0.2s ease-out, left 0.2s ease-out, background 0.15s, color 0.15s;
+}
+.voice-rail[data-side='left'] .voice-bubble { left: 0; }
+.voice-bubble[data-dragging] {
+  top: clamp(0px, var(--drag-y), 100% - 56px);
+  left: clamp(0px, var(--drag-x), 100% - 56px);
+  cursor: grabbing;
+  transition: none;
+}
+.voice-bubble:hover { background: var(--surface-hover, #363636); }
+.voice-bubble:focus-visible { outline: 2px solid var(--select-text, #7ab3f5); outline-offset: 5px; }
+
+/* The ring is the sound itself: the person's voice while listening, the interviewer's while speaking. */
+.voice-bubble::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transform: scale(calc(1 + var(--level) * 0.28));
+  pointer-events: none;
+}
+.voice-bubble[data-status='listening'] { border-color: var(--select, #569cd6); color: var(--select-text, #7ab3f5); }
+.voice-bubble[data-status='listening']::before { border-color: var(--select, #569cd6); }
+.voice-bubble[data-status='speaking'] {
+  background: var(--select, #569cd6);
+  border-color: var(--select, #569cd6);
+  color: var(--surface, #1e1e1e);
+}
+.voice-bubble[data-status='speaking']::before { border-color: var(--select, #569cd6); opacity: 0.6; }
+.voice-bubble[data-status='muted'] { color: var(--text-muted, #999); border-style: dashed; }
+.voice-bubble[data-status='problem']::after {
+  content: '!';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--error, #ff7a7a);
+  color: var(--surface, #1e1e1e);
+  font: bold 12px/18px var(--font, monospace);
+}
+
+.voice-load-failed {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-width: 300px;
+  padding: 10px 12px;
+  background: var(--surface-raised, #252525);
+  border: 1px solid var(--border-control, #555);
+  border-radius: 6px;
+  color: var(--text, #d4d4d4);
+  font-size: var(--text-sm, 12px);
+  line-height: 1.55;
+}
+
+.voice-bars, .voice-dots { display: flex; align-items: center; gap: 3px; height: 26px; }
+.voice-bars i { width: 3px; height: 26px; border-radius: 2px; background: currentColor; }
+.voice-bars i { transform: scaleY(calc(var(--rest) + var(--level) * var(--reach, 0))); }
+.voice-bars i:nth-child(1), .voice-bars i:nth-child(5) { --rest: 0.25; --reach: 0.35; }
+.voice-bars i:nth-child(2), .voice-bars i:nth-child(4) { --rest: 0.5; --reach: 0.45; }
+.voice-bars i:nth-child(3) { --rest: 0.35; --reach: 0.65; }
+
+.voice-dots { gap: 5px; }
+.voice-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: voiceDot 1.1s ease-in-out infinite; }
+.voice-dots i:nth-child(2) { animation-delay: 0.15s; }
+.voice-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes voiceDot {
+  0%, 60%, 100% { opacity: 0.35; transform: none; }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Without motion the icon and colour still tell the states apart, and the ring brightens instead of growing. */
+@media (prefers-reduced-motion: reduce) {
+  .voice-bubble { transition: none; }
+  .voice-bubble::before { inset: -5px; transform: none; opacity: calc(0.25 + var(--level) * 0.75); }
+  .voice-bubble[data-status='speaking']::before { opacity: calc(0.25 + var(--level) * 0.75); }
+  .voice-bars i { transform: scaleY(calc(var(--rest) + 0.2)); }
+  .voice-dots i { animation: none; opacity: 0.8; }
+}
