@@ -1,17 +1,25 @@
 import micWorkletUrl from './micWorklet.js?url&no-inline'
 import { createSpeaker } from './speaker'
+import { WS_SERVER } from '../../utils/server'
 
-const SERVICE_URL = 'ws://127.0.0.1:4517'
+// Two interviewers that speak the same messages: voice/ on this computer, and server/voice/.
+const LOCAL = { url: 'ws://127.0.0.1:4517', hosted: false }
+const HOSTED = { url: `${WS_SERVER}/api/voice`, hosted: true }
+// On the public site the hosted one goes first, because trying a local address
+// makes the browser ask every visitor for access to their network.
+const PROVIDERS = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? [LOCAL, HOSTED] : [HOSTED, LOCAL]
 const CONNECT_TIMEOUT_MS = 10_000
 const ROOM_UPDATE_MS = 300
 const IN_CALL = ['starting', 'live']
 const IDLE = {
   phase: 'connecting', // connecting | offline | loading | ready | mic | starting | live | denied | no-mic | lost | error | ended
   message: '',
+  hosted: false,
+  needsCode: false,
   thinking: false,
   speaking: false,
   muted: false,
-  captions: [], // { who: 'ai' | 'you', text, cut }
+  captions: [], // { who: 'ai' | 'you', text, cut, id }
 }
 
 // One person's call with the interviewer on their own computer. Nothing here is shared:
@@ -25,6 +33,7 @@ export function createCall() {
   let micLevel = 0
   let readRoom = null
   let roomTimer = null
+  let accessCode = ''
   const listeners = new Set()
 
   function set(patch) {
@@ -52,13 +61,17 @@ export function createCall() {
     set({ phase, message, thinking: false, muted: false })
   }
 
-  function connect() {
-    set({ phase: 'connecting' })
+  function connect([provider, ...others] = PROVIDERS) {
+    if (!provider) {
+      set({ phase: 'offline', hosted: false })
+      return
+    }
+    set({ phase: 'connecting', hosted: provider.hosted, needsCode: provider.hosted && !accessCode })
     let ws
     try {
-      ws = new WebSocket(SERVICE_URL)
+      ws = new WebSocket(provider.url)
     } catch { // Safari refuses a local address from an https page
-      set({ phase: 'offline' })
+      connect(others)
       return
     }
     socket = ws
@@ -66,14 +79,19 @@ export function createCall() {
       if (ws.readyState === WebSocket.CONNECTING) ws.close()
     }, CONNECT_TIMEOUT_MS)
     ws.onmessage = ({ data }) => {
-      if (ws === socket) receive(JSON.parse(data))
+      if (ws !== socket) return
+      // A sync server without voice answers with binary room data, or says it is unavailable.
+      const message = typeof data === 'string' ? JSON.parse(data) : { state: 'unavailable' }
+      if (message.state === 'unavailable') ws.close()
+      else receive(message)
     }
     ws.onclose = () => {
       clearTimeout(timeout)
       if (ws !== socket) return
       socket = null
       if (inCall()) leave('lost')
-      else if (['connecting', 'loading', 'ready', 'mic'].includes(state.phase)) leave('offline')
+      else if (state.phase === 'connecting') connect(others)
+      else if (['loading', 'ready', 'mic'].includes(state.phase)) leave('offline')
     }
   }
 
@@ -84,28 +102,40 @@ export function createCall() {
     }
     if (!inCall()) return
     if (message.type === 'status') set({ thinking: message.state === 'thinking' })
-    if (message.type === 'heard') caption('you', message.text)
-    if (message.type === 'say') speaker.say(message.text, message.audio)
-    if (message.type === 'interrupt' && speaker.stop()) {
+    if (message.type === 'heard') caption('you', message.text, message.id)
+    if (message.type === 'say') {
+      if (message.audio) set({ phase: 'live', speaking: true })
+      speaker.say(message.text, message.audio)
+    }
+    if (message.type === 'interrupt' && speaker.stop() && state.captions.at(-1)?.who === 'ai') {
       set({ captions: state.captions.with(-1, { ...state.captions.at(-1), cut: true }) })
     }
-    if (message.type === 'error') leave('error', message.message)
+    if (message.type === 'ended') leave('ended', message.message)
+    if (message.type === 'error') {
+      if (message.reason === 'code') accessCode = ''
+      leave('error', message.message)
+      set({ needsCode: state.hosted && !accessCode })
+    }
   }
 
-  function caption(who, text) {
+  function caption(who, text, id) {
     const last = state.captions.at(-1)
-    const captions = last?.who === who && !last.cut
-      ? state.captions.with(-1, { who, text: `${last.text} ${text}` })
-      : [...state.captions, { who, text }]
+    const known = id ? state.captions.findIndex((c) => c.id === id) : -1
+    let captions = [...state.captions, { who, text, id }]
+    if (known >= 0) captions = state.captions.with(known, { who, text, id })
+    else if (last?.who === who && !last.cut && !id) {
+      captions = state.captions.with(-1, { who, text: last.text + (who === 'you' ? ' ' : '') + text })
+    }
     set({ captions })
   }
 
-  async function start() {
+  async function start(code) {
+    if (code) accessCode = code
     if (!socket) {
       connect()
       return
     }
-    set({ phase: 'mic', captions: [] })
+    set({ phase: 'mic', captions: [], needsCode: false })
     const audio = new AudioContext()
     ctx = audio
     let mic
@@ -126,10 +156,7 @@ export function createCall() {
     stream = mic
     stream.getAudioTracks()[0].onended = () => leave('no-mic')
     speaker = createSpeaker(audio, {
-      onSentence(text) {
-        set({ phase: 'live', speaking: true })
-        caption('ai', text)
-      },
+      onText: (text) => caption('ai', text),
       onIdle: () => set({ speaking: false }),
     })
     const worklet = new AudioWorkletNode(audio, 'mic', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
@@ -140,7 +167,7 @@ export function createCall() {
     }
     audio.createMediaStreamSource(mic).connect(worklet)
     set({ phase: 'starting' })
-    send({ type: 'start', room: readRoom() })
+    send({ type: 'start', room: readRoom(), ...(state.hosted && { code: accessCode }) })
   }
 
   return {
@@ -151,7 +178,8 @@ export function createCall() {
     getState: () => state,
     level: () => (state.speaking ? speaker.level() : micLevel),
     start,
-    connect,
+    connect: () => connect(),
+    connectLocal: () => connect([LOCAL]),
     end: () => leave('ended'),
     ask: (event) => send({ type: event }),
     active: () => inCall() && send({ type: 'active' }),

@@ -27,7 +27,7 @@ async def begin():
 
 
 def said(sent):
-    return [m["text"] for m in sent if m["type"] == "say"]
+    return [m["text"].strip() for m in sent if m["type"] == "say"]
 
 
 async def test_a_spoken_turn_carries_the_latest_code(begin):
