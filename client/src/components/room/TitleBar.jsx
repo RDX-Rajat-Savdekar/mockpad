@@ -23,13 +23,13 @@ export default function TitleBar({ sharedMap, people, isInterviewer, linkCopied,
   const hidden = sorted.length - MAX_CHIPS
 
   return (
-    <header className="title-bar">
+    <header className="title-bar" data-crowded={people.length > 2 || undefined}>
       <Link to="/" className="brand" title="Go to the MockPad home page">MockPad</Link>
       <h1 className="room-title" title={title} data-empty={!questionId || undefined}>{title}</h1>
 
       <div className="peers">
         {sorted.slice(0, MAX_CHIPS).map((p, i) => (
-          <span key={p.name + i} className="peer-chip" title={`${p.name}${p.isMe ? ' (you)' : ''}, ${p.role}`}>
+          <span key={p.name + i} className="peer-chip" data-role={p.role} title={`${p.name}${p.isMe ? ' (you)' : ''}, ${p.role}`}>
             <span className="peer-dot" style={{ background: p.color }} />
             <span className="peer-name">{p.isMe ? 'You' : p.name}</span>
             <RoleName role={p.role} />
