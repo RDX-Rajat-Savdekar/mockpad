@@ -24,7 +24,7 @@ export function parseSizes(raw, windowWidth = 1280) {
   const saved = readObject(raw)
   return {
     side: clamp(saved.side, SIDE_MIN, 900, clamp(windowWidth * 0.27, 280, 400)),
-    bottom: clamp(saved.bottom, BOTTOM_MIN, 900, 200),
+    bottom: clamp(saved.bottom, BOTTOM_MIN, 900, 180),
     question: clamp(saved.question, 15, 85, 48),
   }
 }
