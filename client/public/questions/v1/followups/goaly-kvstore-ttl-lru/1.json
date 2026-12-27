@@ -1,0 +1,1 @@
+"Continuous automatic cleanup without blocking clients — background daemon thread calling cleanup() on an interval"

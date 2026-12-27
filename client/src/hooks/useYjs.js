@@ -3,6 +3,7 @@ import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { MonacoBinding } from 'y-monaco'
 import { WS_SERVER } from '../utils/server'
+import { asColor, asText } from '../utils/sharedValues'
 import { trackCount, trackTiming } from '../utils/telemetry'
 
 class CustomWebSocket extends WebSocket {
@@ -24,9 +25,8 @@ function injectCursorStyles(awareness, doc) {
     awareness.getStates().forEach((state, clientID) => {
       if (clientID === doc.clientID) return
       // Another browser sent these, so neither may be able to end the rule it is put in.
-      const sent = String(state.user?.color)
-      const color = /^#[0-9a-f]{6}$/i.test(sent) ? sent : '#888888'
-      const name = String(state.user?.name ?? 'Anonymous')
+      const color = asColor(state.user?.color)
+      const name = asText(state.user?.name, 'Anonymous')
       rules.push(`.yRemoteSelection-${clientID} { background-color: ${color}40; }`)
       rules.push(`.yRemoteSelectionHead-${clientID} { position: absolute; border-left: 2px solid ${color}; height: 100%; box-sizing: border-box; }`)
       // Use only first name — color already identifies the user
@@ -66,11 +66,21 @@ export function useYjs(roomId, editor, username, color, userId) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the connection is an external resource owned by this effect
     setConn({ doc, provider })
 
+    let terminated = false
     const onTerminated = () => {
+      terminated = true
+      unsent = false
       provider.shouldConnect = false
       try { provider.disconnect() } catch { /* ignore */ }
     }
     window.addEventListener('mockpad-room-terminated', onTerminated)
+
+    // Edits made without a connection live only in this page until it reconnects.
+    let unsent = false
+    const onUpdate = (_update, origin) => {
+      if (origin !== provider && !provider.wsconnected) unsent = true
+    }
+    doc.on('update', onUpdate)
 
     const onStatus = ({ status: next }) => setStatus(next)
     const onSync = (isSynced) => {
@@ -79,7 +89,10 @@ export function useYjs(roomId, editor, username, color, userId) {
         trackTiming('room_sync', performance.now() - startedAt)
       }
       setSynced(!!isSynced)
-      if (isSynced) setJoined(true)
+      if (isSynced) {
+        unsent = false
+        setJoined(true)
+      }
     }
 
     provider.on('status', onStatus)
@@ -92,18 +105,28 @@ export function useYjs(roomId, editor, username, color, userId) {
       setStatus('disconnected')
     }, 8000)
 
-    // Stop reconnect storms when the tab is closing / backgrounded for good
-    const hardDisconnect = () => {
+    // Not on beforeunload: that also fires for links that leave the page open.
+    const onPageHide = () => {
       provider.shouldConnect = false
       try { provider.disconnect() } catch { /* ignore */ }
     }
-    window.addEventListener('pagehide', hardDisconnect)
-    window.addEventListener('beforeunload', hardDisconnect)
+    // The browser can bring this same page back when someone presses Back.
+    const onPageShow = ({ persisted }) => {
+      if (persisted && !terminated) provider.connect()
+    }
+    const onBeforeUnload = (event) => {
+      if (unsent) event.preventDefault() // the browser asks before leaving
+    }
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('beforeunload', onBeforeUnload)
 
     return () => {
       clearTimeout(stuckTimer)
-      window.removeEventListener('pagehide', hardDisconnect)
-      window.removeEventListener('beforeunload', hardDisconnect)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      doc.off('update', onUpdate)
       window.removeEventListener('mockpad-room-terminated', onTerminated)
       provider.off('status', onStatus)
       provider.off('sync', onSync)

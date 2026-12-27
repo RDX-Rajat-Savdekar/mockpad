@@ -1,0 +1,1 @@
+"Build LRU from scratch without OrderedDict — hash map plus doubly-linked list with head/tail dummies, detach-and-append-to-tail on access"

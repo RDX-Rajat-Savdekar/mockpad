@@ -1,0 +1,1 @@
+"Inputs exceed RAM — MapReduce (hash-partition by page ID, reduce locally, global range-partitioned sort) or single-node external sort with K-way merge"

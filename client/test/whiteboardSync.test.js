@@ -6,7 +6,10 @@ import { mergeElements, throttle, writeElements } from '../src/utils/whiteboardS
 const IDLE = { newElement: null, multiElement: null, editingTextElement: null, resizingElement: null }
 
 function shape(id, props = {}) {
-  return { id, type: 'rectangle', index: 'a0', version: 1, versionNonce: 100, isDeleted: false, x: 0, ...props }
+  return {
+    id, type: 'rectangle', index: 'a0', version: 1, versionNonce: 100, isDeleted: false,
+    x: 0, y: 0, width: 10, height: 10, angle: 0, groupIds: [], boundElements: null, ...props,
+  }
 }
 
 // Stands in for one browser: a scene, a Yjs client, and the same steps Whiteboard.jsx runs.
