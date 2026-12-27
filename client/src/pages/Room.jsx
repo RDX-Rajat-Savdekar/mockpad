@@ -78,7 +78,7 @@ export default function Room() {
 
   const { pcts, containerRef, onDividerMouseDown } = useVerticalResize([45, 55])
   const { runCode, isRunning } = useCodeRunner()
-  const { doc, awareness, yText, synced, status: connStatus, wsServer } = useYjs(
+  const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
   )
   const sharedMap = doc ? doc.getMap('shared') : null
@@ -359,8 +359,8 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     setShowResources(false)
   }
 
-  // Wait until synced — otherwise each browser looks like its own empty room
-  if (!synced || !doc || !sharedMap) {
+  // Wait for the first sync — otherwise each browser looks like its own empty room
+  if (!joined || !doc || !sharedMap) {
     const stuck = connStatus === 'disconnected'
     return (
       <div style={styles.connectingPage}>
@@ -391,7 +391,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
       {connStatus === 'connecting' && (
         <div style={styles.banner(connStatus)} className="conn-banner">
-          Connecting to room…
+          Reconnecting — keep working, your edits will sync
         </div>
       )}
 

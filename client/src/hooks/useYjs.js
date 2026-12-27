@@ -48,6 +48,7 @@ function injectCursorStyles(awareness, doc) {
 export function useYjs(roomId, editor, username, color, userId) {
   const [conn, setConn] = useState(null) // { doc, provider }
   const [synced, setSynced] = useState(false)
+  const [joined, setJoined] = useState(false) // stays true through a dropped connection
   const [status, setStatus] = useState('connecting')
 
   // Create / recreate the Yjs connection whenever the room changes
@@ -76,11 +77,12 @@ export function useYjs(roomId, editor, username, color, userId) {
         trackTiming('room_sync', performance.now() - startedAt)
       }
       setSynced(!!isSynced)
+      if (isSynced) setJoined(true)
     }
 
     provider.on('status', onStatus)
     provider.on('sync', onSync)
-    if (provider.synced) setSynced(true)
+    if (provider.synced) onSync(true)
 
     const stuckTimer = setTimeout(() => {
       if (provider.synced) return
@@ -109,6 +111,7 @@ export function useYjs(roomId, editor, username, color, userId) {
       doc.destroy()
       setConn(null)
       setSynced(false)
+      setJoined(false)
       setStatus('connecting')
     }
   }, [roomId])
@@ -142,6 +145,7 @@ export function useYjs(roomId, editor, username, color, userId) {
     awareness: conn?.provider.awareness ?? null,
     yText: conn ? conn.doc.getText('monaco') : null,
     synced,
+    joined,
     status,
     wsServer: WS_SERVER,
   }
