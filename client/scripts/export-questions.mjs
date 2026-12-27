@@ -1,16 +1,24 @@
 // Copies QBank questions into public/questions/v1 as small static files.
 // Run by hand after QBank changes:
-//   node scripts/export-questions.mjs /path/to/QBank
+//   node scripts/export-questions.mjs /path/to/QBank [--allow-new=id,id]
+//
+// A question that is not in the committed index stops the export until it is named in
+// --allow-new, so nothing new is published without someone deciding to.
 //
 // Everything written here is public. Fields are copied by name, so anything new
 // in QBank stays out until it is added below.
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { MOCKPAD_QUESTIONS } from './mockpad-questions.mjs'
 
 const VERSION = 'v1' // bump when a file's shape changes, so open tabs keep working
 
 // QBank's company notes say to confirm these names before publishing.
 const HELD_COMPANIES = new Set(['sk', 'k-interview', 'instantly-ai', 'latitude', 'palo-alto', 'abridge'])
+
+// Held by id too: QBank's generated data can lose the company and keep the question.
+const HELD_QUESTIONS = new Set(['palo-decision-gate'])
 
 const BLOCKED = {
   'claude.ai link': /claude\.ai/i,
@@ -22,9 +30,10 @@ const REVIEW = {
   phone: /\+?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g,
 }
 
-const qbank = process.argv[2]
-if (!qbank) {
-  console.error('Usage: node scripts/export-questions.mjs /path/to/QBank')
+const [qbank, ...flags] = process.argv.slice(2)
+const allowed = flags.map((flag) => flag.match(/^--allow-new=([a-z0-9,-]+)$/)?.[1])
+if (!qbank || allowed.includes(undefined)) {
+  console.error('Usage: node scripts/export-questions.mjs /path/to/QBank [--allow-new=id,id]')
   process.exit(1)
 }
 
@@ -32,6 +41,7 @@ const readGenerated = (name) => JSON.parse(readFileSync(resolve(qbank, 'src/gene
 const companyNames = new Map(readGenerated('companies.json').map((c) => [c.slug, c.name]))
 
 function heldReason(q) {
+  if (HELD_QUESTIONS.has(q.id)) return 'question held back'
   if (q.companySlugs?.some((slug) => HELD_COMPANIES.has(slug))) return 'company not confirmed for publishing'
   if (/no prompt text captured/i.test(q.prompt)) return 'no prompt text'
   return null
@@ -100,6 +110,15 @@ for (const q of readGenerated('questions.json')) {
     if (data) files.set(`${kind}/${q.id}.json`, JSON.stringify(data))
   }
 }
+for (const { followUps, approach, lookFor, pitfalls, ...question } of MOCKPAD_QUESTIONS) {
+  const { id, title, difficulty, topics, prompt } = question
+  if (!/^mockpad-[a-z0-9-]+$/.test(id)) throw new Error(`Unsafe question id: ${id}`)
+  const shared = { id, title, type: 'hld', difficulty, hasGuide: true, source: 'MockPad' }
+  index.push({ ...shared, topics, companies: [] })
+  files.set(`prompt/${id}.json`, JSON.stringify({ ...shared, prompt, examples: [], hasFollowUps: true }))
+  files.set(`guide/${id}.json`, JSON.stringify({ approach, lookFor, pitfalls }))
+  files.set(`followups/${id}.json`, JSON.stringify(followUps))
+}
 index.sort((a, b) => a.title.localeCompare(b.title))
 files.set('index.json', JSON.stringify(index))
 
@@ -117,6 +136,22 @@ for (const [path, text] of files) {
 }
 if (blocked) {
   console.error('Nothing written. Fix the source question or hold it back.')
+  process.exit(1)
+}
+
+// Compared with the committed file, not the one on disk, which an earlier run may have changed.
+const committed = JSON.parse(execFileSync(
+  'git', ['show', `HEAD:./public/questions/${VERSION}/index.json`],
+  { cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8', maxBuffer: 2 ** 26 },
+))
+const known = new Set([
+  ...committed.map((q) => q.id),
+  ...MOCKPAD_QUESTIONS.map((q) => q.id),
+  ...allowed.flatMap((ids) => ids.split(',')),
+])
+const unexpected = index.filter((q) => !known.has(q.id)).map((q) => q.id)
+if (unexpected.length) {
+  console.error(`Nothing written. New questions: ${unexpected.join(', ')}\nIf they may be published, run again with --allow-new=${unexpected.join(',')}`)
   process.exit(1)
 }
 
