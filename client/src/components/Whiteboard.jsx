@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CaptureUpdateAction, Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
+import { asColor, asText } from '../utils/sharedValues'
 import { mergeElements, throttle, writeElements } from '../utils/whiteboardSync'
 
 const ELEMENT_SYNC_MS = 150
@@ -75,9 +76,9 @@ export default function Whiteboard({ doc, awareness, onApi }) {
       pushElements.flush()
       pushPointer.flush()
     }
-    window.addEventListener('beforeunload', flush, { capture: true })
+    window.addEventListener('pagehide', flush, { capture: true })
     return () => {
-      window.removeEventListener('beforeunload', flush, { capture: true })
+      window.removeEventListener('pagehide', flush, { capture: true })
       flush()
     }
   }, [pushElements, pushPointer])
@@ -95,8 +96,8 @@ export default function Whiteboard({ doc, awareness, onApi }) {
         if (!user) return
         collaborators.set(user.userId ?? String(clientID), {
           pointer:  pointer ?? { x: 0, y: 0, tool: 'pointer' },
-          username: user.name ?? 'User',
-          color:    { background: user.color ?? '#888', stroke: user.color ?? '#888' },
+          username: asText(user.name, 'User'),
+          color:    { background: asColor(user.color), stroke: asColor(user.color) },
           isCurrentUser: false,
         })
       })

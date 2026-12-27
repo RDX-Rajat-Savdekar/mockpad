@@ -1,0 +1,1 @@
+"Terabytes of data — partition by TLD (by last two labels for skewed 'com'), broadcast the ~1000 single-label scores; or sort by reversed labels and stream with an O(depth) ancestor stack (cost moves to external sort)"

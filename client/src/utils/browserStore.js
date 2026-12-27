@@ -5,14 +5,23 @@ export const STORAGE_PROBLEMS = {
   blocked: 'This browser is blocking storage for MockPad. Allow site data in its settings, then try again.',
 }
 
+export function readText(key) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+// Returns null when saved, or a key of STORAGE_PROBLEMS.
+export function writeText(key, text) {
+  try {
+    localStorage.setItem(key, text)
+    return null
+  } catch (error) {
+    return /quota/i.test(error?.name ?? '') ? 'full' : 'blocked'
+  }
+}
+
 // { value } when it could be read, { damaged: true } when something else is stored there.
 export function readJson(key) {
-  let raw = null
-  try {
-    raw = localStorage.getItem(key)
-  } catch {
-    return { value: null }
-  }
+  const raw = readText(key)
   if (raw === null) return { value: null }
   try {
     return { value: JSON.parse(raw) }
@@ -21,15 +30,7 @@ export function readJson(key) {
   }
 }
 
-// Returns null when saved, or a key of STORAGE_PROBLEMS.
-export function writeJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return null
-  } catch (error) {
-    return /quota/i.test(error?.name ?? '') ? 'full' : 'blocked'
-  }
-}
+export const writeJson = (key, value) => writeText(key, JSON.stringify(value))
 
 export function removeKey(key) {
   try { localStorage.removeItem(key) } catch { /* nothing was stored */ }

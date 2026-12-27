@@ -1,0 +1,1 @@
+"Only top-K needed — bounded min-heap of capacity K over aggregated entries: O(N + M + U log K)"

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { SCORE_WORDS } from '../../data/rounds/scorecards'
 import { useSharedValue } from '../../hooks/useSharedValue'
 import { STORAGE_PROBLEMS } from '../../utils/browserStore'
+import { asRoles } from '../../utils/sharedValues'
 import { cleanScorecard, getDraft, hasContent, MAX_COMMENT, sameScorecard, setDraft, SHARED_PREFIX, subscribeDrafts } from '../../utils/scorecard'
 import '../../styles/rounds.css'
 
@@ -24,7 +25,7 @@ export default function Scorecard({ sharedMap, round, roomId, userId, userName }
   }
 
   function share() {
-    const roles = sharedMap.get('roles') ?? {}
+    const roles = asRoles(sharedMap.get('roles'))
     const { scores, strengths, workOn } = draft
     sharedMap.set(key, {
       round: round.id,

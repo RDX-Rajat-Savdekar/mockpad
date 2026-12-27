@@ -22,8 +22,9 @@ export function movePosition(position, delta) {
   for (const { retain = 0, insert = '', delete: removed = 0 } of delta) {
     if (index > moved) break
     index += retain
-    if (insert && index < moved) moved += insert.length
-    index += insert.length
+    const added = typeof insert === 'string' ? insert.length : 1 // something other than text
+    if (index < moved) moved += added
+    index += added
     if (index < moved) moved -= Math.min(removed, moved - index)
   }
   return moved

@@ -1,4 +1,4 @@
-import { readJson, writeJson } from './browserStore.js'
+import { readJson, readText, writeJson, writeText } from './browserStore.js'
 import { cleanText, isObject } from './clean.js'
 
 const KEY = 'mockpad-stories'
@@ -48,11 +48,8 @@ function update(change) {
   const { stories, damaged } = loadStories()
   if (damaged) {
     // Keeps what is there, in case it can be repaired by hand.
-    try {
-      localStorage.setItem(`${KEY}-damaged`, localStorage.getItem(KEY))
-    } catch {
-      return 'full'
-    }
+    const problem = writeText(`${KEY}-damaged`, readText(KEY))
+    if (problem) return problem
   }
   return writeJson(KEY, change(stories))
 }

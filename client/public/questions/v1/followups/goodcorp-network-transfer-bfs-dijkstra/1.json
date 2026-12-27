@@ -1,0 +1,1 @@
+"Why the stale check in Dijkstra — heapq has no decrease-key, so outdated entries stay and must be skipped"
