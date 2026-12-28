@@ -101,6 +101,7 @@
 .ai-decision { font-size: var(--text-md); color: var(--danger-text); }
 .ai-decision[data-accepted='true'] { color: var(--ok-text); }
 .ai-service, .ai-composer { flex-shrink: 0; padding: var(--space-2); border-top: 1px solid var(--border); font-size: var(--text-md); }
+.ai-service { padding-inline: var(--space-3); }
 .ai-service .ai-row { margin: var(--space-2) 0; }
 .ai-composer textarea { display: block; width: 100%; padding: 8px var(--space-2); margin-bottom: var(--space-1); resize: none; background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius); color: var(--text); font: var(--text-md)/1.5 var(--font); }
 .ai-composer textarea::placeholder, .ai-new-file input::placeholder { color: var(--text-muted); }

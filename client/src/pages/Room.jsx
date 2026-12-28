@@ -499,11 +499,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       'timer-pause': () => pauseTimer(sharedMap),
       'timer-reset': () => resetTimer(sharedMap),
       'timer-length': () => setTimerDuration(sharedMap, value === 'up' ? null : Number(value) * 60_000),
-      'timer-custom': () => {
+      // After the palette has closed and handed back the focus.
+      'timer-custom': () => setTimeout(() => {
         openPopover('timer-menu')
         document.getElementById('timer-custom').focus()
-      },
-      people: () => openPopover('people-menu'),
+      }),
+      people: () => setTimeout(() => openPopover('people-menu')),
       'copy-link': handleCopyLink,
       language: () => handleLanguageChange(value),
       role: () => handleMyRoleChange(value),

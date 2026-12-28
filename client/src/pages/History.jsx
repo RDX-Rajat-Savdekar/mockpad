@@ -29,7 +29,7 @@ export default function History() {
       <div className="rd rd-page">
         <p className="rd-muted">
           Sessions are kept only in this browser, and clearing its data removes them. A copy is made when an interview
-          ends, or when you press Save copy in the room.
+          ends, or when you choose Save a copy to History in the room menu.
         </p>
         {damaged.length > 0 && (
           <p role="alert" className="rd-error">

@@ -8,7 +8,7 @@ export default function QuestionPane({ room }) {
     return (
       <div className="empty-state">
         <p>{isInterviewer
-          ? 'Choose a project on the right. Its task appears here for everyone.'
+          ? 'Choose a project to begin. Its task appears here for everyone.'
           : 'The task appears here once the interviewer starts a project.'}</p>
       </div>
     )
