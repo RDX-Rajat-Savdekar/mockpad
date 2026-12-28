@@ -89,7 +89,8 @@
 .ai-messages { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
 .ai-message { margin-bottom: var(--space-3); }
 .ai-message h3 { font-size: var(--text-md); color: var(--text-muted); }
-.ai-reply h3 { color: var(--select-text); }
+.ai-reply h3 { display: flex; align-items: center; gap: 6px; color: var(--select-text); }
+.ai-avatar { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; object-fit: cover; }
 .ai-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-edit { margin: var(--space-2) 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
 .ai-edit-head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-md); overflow-wrap: anywhere; }
