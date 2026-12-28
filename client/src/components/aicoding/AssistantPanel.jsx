@@ -154,7 +154,7 @@ function Reply({ entry, writing, isOpen, files, canEdit, decisions, onDecide }) 
 
   return (
     <div className="ai-message ai-reply">
-      <h3>Assistant</h3>
+      <h3><img className="ai-avatar" src="/assistant-avatar.jpg" alt="" />Assistant</h3>
       {parts.map((part, i) => {
         if (part.type === 'text') return <p key={i} className="ai-text"><PlainText text={part.text} /></p>
         if (part.type === 'code') return <pre key={i} tabIndex={0}>{part.text}</pre>
