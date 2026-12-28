@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 const KEY = 'mockpad-voice-bubble'
-const SIZE = 56
+const SIZE = 48
 const DRAG_THRESHOLD = 5
 const KEY_STEP = 0.08
 

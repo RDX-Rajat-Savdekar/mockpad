@@ -19,15 +19,12 @@ function clamp(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.round(Math.min(max, Math.max(min, value))) : fallback
 }
 
-// Pixels, except `question` and `task`, the share of the side panel its top part gets in
-// percent. `task` is for AI rounds, where the assistant is in there and needs more.
+// In pixels.
 export function parseSizes(raw, windowWidth = 1280) {
   const saved = readObject(raw)
   return {
     side: clamp(saved.side, SIDE_MIN, 900, clamp(windowWidth * 0.27, 280, 400)),
     bottom: clamp(saved.bottom, BOTTOM_MIN, 900, 180),
-    question: clamp(saved.question, 15, 85, 48),
-    task: clamp(saved.task, 15, 85, 64),
   }
 }
 
@@ -44,6 +41,7 @@ export function parseView(raw) {
     editorTab: id(saved.editorTab),
     bottomTab: id(saved.bottomTab),
     phoneView: id(saved.phoneView),
+    extraTabs: Array.isArray(saved.extraTabs) ? saved.extraTabs.filter(id) : [],
   }
 }
 
@@ -51,6 +49,12 @@ export function parseView(raw) {
 // What only one role may see must never reach anyone else.
 export function panelsFor(panels, role, state) {
   return panels.filter((panel) => (!panel.roles || panel.roles.includes(role)) && (!panel.when || panel.when(state)))
+}
+
+// The panels on screen: those this round and role usually need, and those in `opened`.
+// The others wait in the room menu.
+export function shownPanels(panels, opened) {
+  return panels.filter((panel) => panel.usual !== false || opened.includes(panel.id))
 }
 
 // The chosen panel, or the first one when it was never chosen or this person has no such panel.

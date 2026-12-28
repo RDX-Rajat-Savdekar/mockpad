@@ -1,64 +1,46 @@
-import { useState, useEffect, useRef } from 'react'
-import { pauseTimer, resetTimer, setTimerDuration, startTimer, timerDuration, timerElapsed } from '../utils/timer'
+import { useState, useEffect } from 'react'
+import { TIMER_MINUTES, parseTimerLength, pauseTimer, resetTimer, setTimerDuration, startTimer, timerDuration, timerElapsed } from '../utils/timer'
+import { closePopover } from '../utils/popover'
 import Icon from './room/Icon'
+import Popover from './room/Popover'
 import '../styles/timer.css'
-
-const PRESETS = [
-  { label: '30m', ms: 30 * 60 * 1000 },
-  { label: '45m', ms: 45 * 60 * 1000 },
-  { label: '1h',  ms: 60 * 60 * 1000 },
-]
 
 const HOUR_MS = 60 * 60 * 1000
 const RING_R = 10
-const RING_CIRC = 2 * Math.PI * RING_R  // ≈ 62.83
+const RING_CIRC = 2 * Math.PI * RING_R
 
-function ringColor(ratio, isCountdown) {
-  if (!isCountdown) return 'var(--select-text)' // stopwatch → blue
-  if (ratio > 0.5)  return 'var(--ok-text)' // >50% left → green
-  if (ratio > 0.25) return 'var(--amber)' // 25–50% → amber
-  return 'var(--error)' // <25% → red
+function formatMs(ms) {
+  const totalSec = Math.floor(Math.max(0, ms) / 1000)
+  const m = Math.floor(totalSec / 60).toString().padStart(2, '0')
+  const s = (totalSec % 60).toString().padStart(2, '0')
+  return `${m}:${s}`
+}
+
+// What the timer shows now: the time, how full the ring is, and how urgent it is.
+function read(sharedMap) {
+  const duration = timerDuration(sharedMap)
+  const elapsed = timerElapsed(sharedMap)
+  if (duration === null) return { display: formatMs(elapsed), ratio: (elapsed % HOUR_MS) / HOUR_MS }
+  const ratio = Math.max(0, Math.min(1, (duration - elapsed) / duration))
+  return { display: formatMs(duration - elapsed), ratio, urgency: ratio === 0 ? 'over' : ratio <= 0.25 ? 'soon' : undefined }
 }
 
 export default function Timer({ sharedMap }) {
-  const [display, setDisplay] = useState('00:00')
+  const [{ display, ratio, urgency }, setShown] = useState(() => read(sharedMap))
   const [running, setRunning] = useState(false)
   const [duration, setDuration] = useState(null)
-  const [ratio, setRatio] = useState(0)
   const [expired, setExpired] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [editVal, setEditVal] = useState('')
-  const inputRef = useRef(null)
   // key bumped when expired so the CSS animation re-triggers on each expiry
   const [expiredKey, setExpiredKey] = useState(0)
-
-  function formatMs(ms) {
-    const totalSec = Math.floor(Math.max(0, ms) / 1000)
-    const m = Math.floor(totalSec / 60).toString().padStart(2, '0')
-    const s = (totalSec % 60).toString().padStart(2, '0')
-    return `${m}:${s}`
-  }
-
-  function computeDisplay(elapsed, dur) {
-    if (dur != null) return formatMs(Math.max(0, dur - elapsed))
-    return formatMs(elapsed)
-  }
-
-  function computeRatio(elapsed, dur) {
-    if (dur != null) return Math.max(0, Math.min(1, (dur - elapsed) / dur))
-    return (elapsed % HOUR_MS) / HOUR_MS
-  }
 
   // Local tick every 500ms
   useEffect(() => {
     const id = setInterval(() => {
-      const elapsed = timerElapsed(sharedMap)
       const dur = timerDuration(sharedMap)
-      setDisplay(computeDisplay(elapsed, dur))
-      setRatio(computeRatio(elapsed, dur))
+      setShown(read(sharedMap))
 
       // Auto-stop countdown at zero
-      if (dur != null && elapsed >= dur && sharedMap.get('timerRunning')) {
+      if (dur != null && timerElapsed(sharedMap) >= dur && sharedMap.get('timerRunning')) {
         sharedMap.set('timerRunning', false)
         sharedMap.set('timerElapsed', dur)
         sharedMap.set('timerStartedAt', null)
@@ -73,131 +55,110 @@ export default function Timer({ sharedMap }) {
   // Observe remote changes
   useEffect(() => {
     function onMapChange() {
-      const isRunning = Boolean(sharedMap.get('timerRunning'))
-      const dur       = timerDuration(sharedMap)
-      const elapsed   = timerElapsed(sharedMap)
-      setRunning(isRunning)
-      setDuration(dur)
-      setDisplay(computeDisplay(elapsed, dur))
-      setRatio(computeRatio(elapsed, dur))
+      setRunning(Boolean(sharedMap.get('timerRunning')))
+      setDuration(timerDuration(sharedMap))
+      setShown(read(sharedMap))
     }
     sharedMap.observe(onMapChange)
     onMapChange()
     return () => sharedMap.unobserve(onMapChange)
   }, [sharedMap])
 
-  function handleReset() {
-    resetTimer(sharedMap)
-    setExpired(false)
-  }
-  function handleDuration(ms) {
-    setTimerDuration(sharedMap, ms)
-    setExpired(false)
-  }
-  function handleDigitClick() {
-    if (running) return  // don't edit while ticking
-    setEditVal('')
-    setEditing(true)
-    setTimeout(() => inputRef.current?.focus(), 0)
-  }
+  return (
+    <div className="timer" role="group" aria-label="Timer" data-urgency={urgency}>
+      <button
+        className="timer-control"
+        onClick={() => (running ? pauseTimer(sharedMap) : startTimer(sharedMap))}
+        aria-label={running ? 'Pause timer' : 'Start timer'}
+        title={running ? 'Pause timer' : 'Start timer'}
+      >
+        <Icon name={running ? 'pause' : 'play'} size={14} />
+      </button>
+      <Popover
+        id="timer-menu"
+        label="Timer settings"
+        width={250}
+        className="timer-time"
+        aria-label={`${display}, timer settings`}
+        title="Set the length, or reset"
+        trigger={(
+          <>
+            <svg width="18" height="18" viewBox="0 0 26 26" aria-hidden="true" key={expired ? expiredKey : 'ring'}>
+              <circle cx="13" cy="13" r={RING_R} fill="none" stroke="var(--border-control)" strokeWidth="3" />
+              <circle
+                cx="13" cy="13" r={RING_R}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeDasharray={RING_CIRC}
+                strokeDashoffset={RING_CIRC * (1 - ratio)}
+                transform="rotate(-90 13 13)"
+                className={expired ? 'timer-arc ring-expired' : 'timer-arc'}
+              />
+            </svg>
+            <span className="timer-digits">{display}</span>
+            <Icon name="down" size={12} />
+          </>
+        )}
+      >
+        <TimerSettings
+          duration={duration}
+          onLength={(ms) => {
+            setTimerDuration(sharedMap, ms)
+            closePopover('timer-menu')
+          }}
+          onReset={() => {
+            resetTimer(sharedMap)
+            closePopover('timer-menu')
+          }}
+        />
+      </Popover>
+    </div>
+  )
+}
 
-  // Parse "13" → 13 min, "1:30" → 1m30s, "90" → 90 min
-  function parseInput(raw) {
-    const s = raw.trim()
-    if (!s) return null
-    if (s.includes(':')) {
-      const [mPart, sPart] = s.split(':')
-      const m = parseInt(mPart, 10) || 0
-      const sec = parseInt(sPart, 10) || 0
-      return (m * 60 + sec) * 1000
-    }
-    const n = parseInt(s, 10)
-    if (isNaN(n) || n <= 0) return null
-    return n * 60 * 1000
+function TimerSettings({ duration, onLength, onReset }) {
+  const [custom, setCustom] = useState('')
+  const [invalid, setInvalid] = useState(false)
+
+  function handleSubmit(e) {
+    e.preventDefault()
+    const ms = parseTimerLength(custom)
+    setInvalid(ms === null)
+    if (ms === null) return
+    setCustom('')
+    onLength(ms)
   }
-
-  function commitEdit() {
-    setEditing(false)
-    const ms = parseInput(editVal)
-    if (ms == null) return  // invalid — just close, keep current state
-    handleDuration(ms)
-  }
-
-  function handleEditKey(e) {
-    if (e.key === 'Enter') commitEdit()
-    if (e.key === 'Escape') setEditing(false)
-  }
-
-  const isCountdown = duration != null
-  const color = ringColor(ratio, isCountdown)
-  const ringOffset = RING_CIRC * (1 - ratio)
-
-  // Split '00:00' into individual chars for per-digit animation
-  const chars = display.split('')  // ['0','0',':','0','0']
 
   return (
-    <div className="timer" role="group" aria-label="Timer">
-      <div className="timer-presets">
-        <button onClick={() => handleDuration(null)} aria-pressed={duration === null} title="Count up from zero">Stopwatch</button>
-        {PRESETS.map(({ label, ms }) => (
-          <button key={label} onClick={() => handleDuration(ms)} aria-pressed={duration === ms} title={`Count down from ${label}`}>
-            {label}
+    <div className="timer-settings">
+      <div className="timer-lengths">
+        {TIMER_MINUTES.map((minutes) => (
+          <button key={minutes} className="button" onClick={() => onLength(minutes * 60_000)} aria-pressed={duration === minutes * 60_000}>
+            {minutes} min
           </button>
         ))}
+        <button className="button" onClick={() => onLength(null)} aria-pressed={duration === null} title="Count up from zero">Stopwatch</button>
       </div>
-
-      <div className="timer-display">
-        <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true" key={expired ? expiredKey : 'ring'}>
-          <circle cx="13" cy="13" r={RING_R} fill="none" stroke="var(--border)" strokeWidth="2" />
-          <circle
-            cx="13" cy="13" r={RING_R}
-            fill="none"
-            stroke={color}
-            strokeWidth="2"
-            strokeDasharray={RING_CIRC}
-            strokeDashoffset={ringOffset}
-            strokeLinecap="round"
-            transform="rotate(-90 13 13)"
-            className={expired ? 'timer-arc ring-expired' : running ? 'timer-arc ring-running' : 'timer-arc'}
-          />
-        </svg>
-
-        {editing ? (
-          <input
-            ref={inputRef}
-            value={editVal}
-            onChange={(e) => setEditVal(e.target.value)}
-            onBlur={commitEdit}
-            onKeyDown={handleEditKey}
-            aria-label="Timer length, in minutes or as minutes:seconds"
-            placeholder="mm:ss"
-            className="timer-input"
-          />
-        ) : (
-          <button
-            className="timer-digits"
-            style={{ color }}
-            onClick={handleDigitClick}
-            disabled={running}
-            aria-label={`${display}${running ? '' : ', set a custom time'}`}
-            title={running ? 'Pause to set a custom time' : 'Set a custom time'}
-          >
-            {chars.map((ch, i) => <span key={i + ch} className={ch === ':' ? '' : 'digit-flip'}>{ch}</span>)}
-          </button>
-        )}
-
-        <button
-          className="timer-control"
-          onClick={() => (running ? pauseTimer(sharedMap) : startTimer(sharedMap))}
-          aria-label={running ? 'Pause timer' : 'Start timer'}
-          title={running ? 'Pause timer' : 'Start timer'}
-        >
-          <Icon name={running ? 'pause' : 'play'} size={14} />
-        </button>
-        <button className="timer-control" onClick={handleReset} aria-label="Reset timer" title="Reset timer">
-          <Icon name="reset" size={14} />
-        </button>
-      </div>
+      <form onSubmit={handleSubmit} noValidate>
+        <input
+          id="timer-custom"
+          value={custom}
+          onChange={(e) => {
+            setCustom(e.target.value)
+            setInvalid(false)
+          }}
+          aria-label="Timer length, in minutes or as minutes:seconds"
+          aria-invalid={invalid}
+          autoComplete="off"
+          placeholder="Minutes, or 1:30"
+        />
+        <button className="button">Set</button>
+      </form>
+      <p role={invalid ? 'alert' : undefined} data-invalid={invalid || undefined}>
+        {invalid ? 'Write minutes, like 25, or 1:30.' : 'A new length starts from the beginning.'}
+      </p>
+      <button className="button" onClick={onReset}><Icon name="reset" size={14} />Reset timer</button>
     </div>
   )
 }

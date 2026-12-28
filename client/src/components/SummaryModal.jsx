@@ -112,7 +112,7 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
       })).then(svgEl => {
         if (closed) return
         // Set a white-ish background so it looks good as a preview
-        svgEl.setAttribute('style', 'background:#1e1f26')
+        svgEl.setAttribute('style', 'background:#161616') // read outside the page too, so no variable
         const str = new XMLSerializer().serializeToString(svgEl)
         setSvgString(str)
         const blob = new Blob([str], { type: 'image/svg+xml' })
@@ -205,19 +205,19 @@ export default function SummaryModal({ onClose, roomId, interviewType, language,
 }
 
 const mdComponents = {
-  h1: ({ children }) => <h1 style={{ fontSize: '18px', fontWeight: 'bold', color: '#e0e0e0', margin: '0 0 16px 0', paddingBottom: '8px', borderBottom: '1px solid #333' }}>{children}</h1>,
-  h2: ({ children }) => <h2 style={{ fontSize: '14px', fontWeight: 'bold', margin: '20px 0 10px 0', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#888' }}>{children}</h2>,
-  h3: ({ children }) => <h3 style={{ fontSize: '13px', fontWeight: 'bold', color: '#7ab3f5', margin: '14px 0 6px 0' }}>{children}</h3>,
-  p: ({ children }) => <p style={{ fontSize: '13px', color: '#bbb', lineHeight: '1.6', margin: '0 0 10px 0' }}>{children}</p>,
-  strong: ({ children }) => <strong style={{ color: '#d4d4d4', fontWeight: 'bold' }}>{children}</strong>,
+  h1: ({ children }) => <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: '600', color: 'var(--text-strong)', margin: '0 0 16px 0', paddingBottom: '8px', borderBottom: '1px solid var(--border-subtle)' }}>{children}</h1>,
+  h2: ({ children }) => <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: '600', margin: '20px 0 10px 0', color: 'var(--text-muted)' }}>{children}</h2>,
+  h3: ({ children }) => <h3 style={{ fontSize: 'var(--text-md)', fontWeight: '600', color: 'var(--select-text)', margin: '14px 0 6px 0' }}>{children}</h3>,
+  p: ({ children }) => <p style={{ fontSize: 'var(--text-md)', color: 'var(--text)', lineHeight: '1.6', margin: '0 0 10px 0' }}>{children}</p>,
+  strong: ({ children }) => <strong style={{ color: 'var(--text)', fontWeight: '600' }}>{children}</strong>,
   // Only a fenced block ends in a line break.
   code: ({ children }) => !String(children).endsWith('\n')
-    ? <code style={{ background: '#2a2a2a', color: '#ce9178', padding: '1px 5px', borderRadius: '3px', fontSize: '12px', fontFamily: 'var(--font)' }}>{children}</code>
-    : <pre style={{ background: '#141414', border: '1px solid #333', borderRadius: '6px', padding: '12px 14px', overflowX: 'auto', margin: '10px 0' }}><code style={{ color: '#d4d4d4', fontSize: '12px', fontFamily: 'var(--font)', lineHeight: '1.6' }}>{children}</code></pre>,
-  hr: () => <hr style={{ border: 'none', borderTop: '1px solid #2a2a2a', margin: '16px 0' }} />,
+    ? <code style={{ background: 'var(--border-subtle)', color: 'var(--code-text)', padding: '1px 5px', borderRadius: 'var(--radius-small)', fontSize: 'var(--text-md)', fontFamily: 'var(--font-code)' }}>{children}</code>
+    : <pre style={{ background: 'var(--surface-sunken)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius)', padding: '12px 14px', overflowX: 'auto', margin: '10px 0' }}><code style={{ color: 'var(--text)', fontSize: 'var(--text-md)', fontFamily: 'var(--font-code)', lineHeight: '1.6' }}>{children}</code></pre>,
+  hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '16px 0' }} />,
   ul: ({ children }) => <ul style={{ margin: '6px 0 10px 0', paddingLeft: '18px' }}>{children}</ul>,
-  li: ({ children }) => <li style={{ fontSize: '13px', color: '#bbb', lineHeight: '1.6', marginBottom: '4px' }}>{children}</li>,
-  em: ({ children }) => <em style={{ color: '#888', fontStyle: 'italic' }}>{children}</em>,
+  li: ({ children }) => <li style={{ fontSize: 'var(--text-md)', color: 'var(--text)', lineHeight: '1.6', marginBottom: '4px' }}>{children}</li>,
+  em: ({ children }) => <em style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>{children}</em>,
 }
 
 const styles = {
@@ -229,9 +229,9 @@ const styles = {
     animation: 'fadeInUp 0.2s ease both',
   },
   modal: {
-    background: '#1e1e1e',
-    border: '1px solid #3a3a3a',
-    borderRadius: '12px',
+    background: 'var(--surface)',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--radius)',
     width: '100%',
     maxWidth: '680px',
     maxHeight: '85vh',
@@ -245,22 +245,22 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: '16px 20px',
-    borderBottom: '1px solid #333',
+    borderBottom: '1px solid var(--border-subtle)',
     flexShrink: 0,
   },
   title: {
-    fontSize: '15px', fontWeight: 'bold',
-    color: '#e0e0e0', fontFamily: 'var(--font)',
+    fontSize: 'var(--text-lg)', fontWeight: '600',
+    color: 'var(--text-strong)', fontFamily: 'var(--font)',
   },
   closeBtn: {
     background: 'none', border: 'none',
-    color: '#999', fontSize: '16px',
+    color: 'var(--text-muted)', fontSize: 'var(--text-lg)',
     cursor: 'pointer', padding: '2px 6px',
   },
   scrollArea: {
     flex: 1,
     overflowY: 'auto',
-    background: '#181818',
+    background: 'var(--surface-sunken)',
   },
   mdSection: {
     padding: '20px 24px',
@@ -273,23 +273,21 @@ const styles = {
     marginBottom: '0',
   },
   wbLabel: {
-    fontSize: '10px',
-    fontWeight: 'bold',
-    color: '#999',
-    textTransform: 'uppercase',
-    letterSpacing: '0.1em',
+    fontSize: 'var(--text-xs)',
+    fontWeight: '600',
+    color: 'var(--text-muted)',
     fontFamily: 'var(--font)',
-    background: '#181818',
+    background: 'var(--surface-sunken)',
     padding: '0 8px 0 0',
     flexShrink: 0,
   },
-  wbStatus: { padding: '0 24px 20px', color: '#999', fontSize: '12px', fontFamily: 'var(--font)' },
+  wbStatus: { padding: '0 24px 20px', color: 'var(--text-muted)', fontSize: 'var(--text-md)', fontFamily: 'var(--font)' },
   wbPreview: {
     margin: '12px 24px 24px',
-    border: '1px solid #2a2a2a',
-    borderRadius: '8px',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--radius)',
     overflow: 'hidden',
-    background: '#1e1f26',
+    background: 'var(--surface)',
   },
   wbImg: {
     display: 'block',
@@ -302,22 +300,22 @@ const styles = {
     display: 'flex',
     gap: '10px',
     padding: '14px 20px',
-    borderTop: '1px solid #333',
+    borderTop: '1px solid var(--border-subtle)',
     flexShrink: 0,
   },
   copyBtn: {
     flex: 1,
-    background: '#252525', border: '1px solid #444',
-    borderRadius: '6px', color: '#d4d4d4',
-    fontSize: '13px', padding: '9px',
+    background: 'var(--surface-raised)', border: '1px solid var(--border)',
+    borderRadius: 'var(--radius)', color: 'var(--text)',
+    fontSize: 'var(--text-md)', padding: '9px',
     cursor: 'pointer', fontFamily: 'var(--font)',
     transition: 'background 0.15s',
   },
   downloadBtn: {
     flex: 1,
-    background: '#0e7a0e', border: 'none',
-    borderRadius: '6px', color: '#fff',
-    fontSize: '13px', fontWeight: 'bold', padding: '9px',
+    background: 'var(--run)', border: 'none',
+    borderRadius: 'var(--radius)', color: 'var(--run-text)',
+    fontSize: 'var(--text-md)', fontWeight: '600', padding: '9px',
     cursor: 'pointer', fontFamily: 'var(--font)',
     transition: 'background 0.15s',
   },

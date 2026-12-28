@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useMediaQuery } from './useMediaQuery'
-import { BOTTOM_CLOSED, activePanel, parseSizes, parseView, tabForRound } from '../utils/roomLayout'
+import { BOTTOM_CLOSED, activePanel, parseSizes, parseView, shownPanels, tabForRound } from '../utils/roomLayout'
 
 const SIZES_KEY = 'mockpad-panel-sizes'
 const PHONE = '(max-width: 700px)' // the same width as in room.css
@@ -29,9 +29,8 @@ function toPixels(groupId, share) {
 // Sizes are kept for every room. What is open is kept per room and tab, so a new
 // interview always starts with everything on screen.
 // `side`, `editor` and `bottom` are the panels this person can open in this round.
-// `areaOf(id)` says where a panel lives: 'question', 'side', 'editor' or 'bottom'.
-// `split` names the saved size of the top of the side panel: 'question' or 'task'.
-export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, split) {
+// `areaOf(id)` says where a panel lives: 'side', 'editor' or 'bottom'.
+export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf) {
   const viewKey = `mockpad-room-view-${roomId}`
   const isPhone = useMediaQuery(PHONE)
   const [view, setView] = useState(() => parseView(read('sessionStorage', viewKey)))
@@ -39,17 +38,20 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, s
   const sizes = useRef(startSizes)
   const sideRef = useRef(null)
   const bottomRef = useRef(null)
-  const questionRef = useRef(null)
 
   const { sideOpen } = view
-  // Only a round that starts in the code has output to look at. Running code opens it anyway.
-  const firstTab = tabForRound(editor, round)
-  const bottomOpen = view.bottomOpen ?? firstTab === 'code'
   const sideTab = activePanel(side, view.sideTab)
-  const editorTab = activePanel(editor, view.editorTab, firstTab)
+  const editorTab = activePanel(editor, view.editorTab, tabForRound(editor, round))
   const bottomTab = activePanel(bottom, view.bottomTab)
+  // Only the code has output to look at. Running it opens the output anyway.
+  const bottomOpen = view.bottomOpen ?? editorTab === 'code'
+  const bottomShown = !editor.find((panel) => panel.id === editorTab).ownsRun && (editorTab === 'code' || bottomOpen)
+
+  const shownSide = shownPanels(side, [sideTab])
+  const shownEditor = shownPanels(editor, [editorTab, ...view.extraTabs])
+  const hidden = [...editor, ...side].filter((panel) => !shownEditor.includes(panel) && !shownSide.includes(panel))
   // A phone shows one of these at a time.
-  const phoneView = activePanel([{ id: 'question' }, ...side, ...editor, ...bottom], view.phoneView)
+  const phoneView = activePanel([...side, ...editor, ...bottom], view.phoneView)
 
   useEffect(() => write('sessionStorage', viewKey, view), [viewKey, view])
 
@@ -62,13 +64,8 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, s
     if (settled.current) setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
   }, [bottomOpen])
 
-  useEffect(() => {
-    if (settled.current) questionRef.current?.resize(`${sizes.current[split]}%`)
-  }, [split])
-
   const restore = useEffectEvent(() => {
     settled.current = true
-    questionRef.current?.resize(`${sizes.current[split]}%`)
     setPanelOpen(sideRef.current, sideOpen, sizes.current.side)
     setPanelOpen(bottomRef.current, bottomOpen, sizes.current.bottom)
   })
@@ -104,20 +101,22 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, s
     if (open) saveSize('bottom', height)
     if (open !== bottomOpen) update({ bottomOpen: open })
   }
-  function onQuestionLayout(layout) {
-    if (settled.current) saveSize(split, layout['question-panel'])
-  }
 
   // Opens any panel by its id, wherever it lives.
   function show(id) {
     const area = areaOf(id)
+    const isExtra = editor.some((panel) => panel.id === id && panel.usual === false)
     update({
       phoneView: id,
-      ...(area === 'question' && { sideOpen: true }),
+      ...(isExtra && { extraTabs: [...new Set([...view.extraTabs, id])] }),
       ...(area === 'side' && { sideOpen: true, sideTab: id }),
       ...(area === 'editor' && { editorTab: id }),
       ...(area === 'bottom' && { bottomOpen: true, bottomTab: id }),
     })
+  }
+
+  function closeTab(id) {
+    update({ extraTabs: view.extraTabs.filter((tab) => tab !== id), ...(editorTab === id && { editorTab: null, phoneView: null }) })
   }
 
   // Working in a tab counts as choosing it, so a change of round leaves it open.
@@ -128,12 +127,13 @@ export function useRoomLayout(roomId, round, { side, editor, bottom }, areaOf, s
   }
 
   return {
-    isPhone, startSizes, split, sideRef, bottomRef, questionRef, sideOpen, bottomOpen, sideTab, editorTab, bottomTab, phoneView,
-    onSideLayout, onBottomLayout, onQuestionLayout, show,
+    isPhone, startSizes, sideRef, bottomRef, sideOpen, bottomOpen, bottomShown, sideTab, editorTab, bottomTab, phoneView,
+    shownSide, shownEditor, hidden,
+    onSideLayout, onBottomLayout, show, closeTab,
     toggleSide: () => update({ sideOpen: !sideOpen }),
     toggleBottom: () => update({ bottomOpen: !bottomOpen }),
     keep,
     // Opens what the round starts with, for whoever changes the interview type.
-    followRound: () => update({ editorTab: null, bottomOpen: null }),
+    followRound: () => update({ editorTab: null, bottomOpen: null, extraTabs: [] }),
   }
 }

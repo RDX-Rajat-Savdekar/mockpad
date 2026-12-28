@@ -29,17 +29,16 @@ export default function CountdownOverlay({ onDone }) {
 const styles = {
   overlay: {
     position: 'fixed', inset: 0,
-    background: 'rgba(8, 8, 14, 0.92)',
+    background: 'rgb(0 0 0 / 0.9)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     zIndex: 8000,
     transition: 'opacity 0.2s ease',
     pointerEvents: 'none',
   },
   message: {
-    fontSize: '36px',
-    fontWeight: '700',
-    color: '#ffffff',
+    fontSize: '32px',
+    fontWeight: '600',
+    color: 'var(--text-strong)',
     fontFamily: 'var(--font)',
-    letterSpacing: '0.02em',
   },
 }

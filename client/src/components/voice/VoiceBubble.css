@@ -3,25 +3,25 @@
    that folds the bottom panel, whether that panel is open or not. */
 .voice-rail {
   position: absolute;
-  inset: 44px 12px 88px 60px;
+  inset: 48px 16px 88px 84px;
   z-index: 900;
   pointer-events: none;
-  font-family: var(--font, Menlo, Monaco, Consolas, 'Courier New', monospace);
+  font-family: var(--font);
 }
 
 .voice-bubble {
   --level: 0;
   position: absolute;
-  top: calc((100% - 56px) * var(--y));
-  left: calc(100% - 56px);
-  width: 56px;
-  height: 56px;
+  top: calc((100% - 48px) * var(--y));
+  left: calc(100% - 48px);
+  width: 48px;
+  height: 48px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid var(--border-control, #555);
-  background: var(--surface-bar, #2d2d2d);
-  color: var(--text, #d4d4d4);
+  border: 1px solid var(--border-control);
+  background: var(--surface-bar);
+  color: var(--text);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   pointer-events: auto;
@@ -30,13 +30,13 @@
 }
 .voice-rail[data-side='left'] .voice-bubble { left: 0; }
 .voice-bubble[data-dragging] {
-  top: clamp(0px, var(--drag-y), 100% - 56px);
-  left: clamp(0px, var(--drag-x), 100% - 56px);
+  top: clamp(0px, var(--drag-y), 100% - 48px);
+  left: clamp(0px, var(--drag-x), 100% - 48px);
   cursor: grabbing;
   transition: none;
 }
-.voice-bubble:hover { background: var(--surface-hover, #363636); }
-.voice-bubble:focus-visible { outline: 2px solid var(--select-text, #7ab3f5); outline-offset: 5px; }
+.voice-bubble:hover { background: var(--surface-hover); }
+.voice-bubble:focus-visible { outline: 2px solid var(--select-text); outline-offset: 5px; }
 
 /* The ring is the sound itself: the person's voice while listening, the interviewer's while speaking. */
 .voice-bubble::before {
@@ -48,15 +48,15 @@
   transform: scale(calc(1 + var(--level) * 0.28));
   pointer-events: none;
 }
-.voice-bubble[data-status='listening'] { border-color: var(--select, #569cd6); color: var(--select-text, #7ab3f5); }
-.voice-bubble[data-status='listening']::before { border-color: var(--select, #569cd6); }
+.voice-bubble[data-status='listening'] { border-color: var(--select); color: var(--select-text); }
+.voice-bubble[data-status='listening']::before { border-color: var(--select); }
 .voice-bubble[data-status='speaking'] {
-  background: var(--select, #569cd6);
-  border-color: var(--select, #569cd6);
-  color: var(--surface, #1e1e1e);
+  background: var(--select);
+  border-color: var(--select);
+  color: var(--surface);
 }
-.voice-bubble[data-status='speaking']::before { border-color: var(--select, #569cd6); opacity: 0.6; }
-.voice-bubble[data-status='muted'] { color: var(--text-muted, #999); border-style: dashed; }
+.voice-bubble[data-status='speaking']::before { border-color: var(--select); opacity: 0.6; }
+.voice-bubble[data-status='muted'] { color: var(--text-muted); border-style: dashed; }
 .voice-bubble[data-status='problem']::after {
   content: '!';
   position: absolute;
@@ -65,9 +65,9 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--error, #ff7a7a);
-  color: var(--surface, #1e1e1e);
-  font: bold 12px/18px var(--font, monospace);
+  background: var(--error);
+  color: var(--surface);
+  font: 600 12px/18px var(--font);
 }
 
 .voice-load-failed {
@@ -76,17 +76,17 @@
   bottom: 0;
   max-width: 300px;
   padding: 10px 12px;
-  background: var(--surface-raised, #252525);
-  border: 1px solid var(--border-control, #555);
-  border-radius: 6px;
-  color: var(--text, #d4d4d4);
-  font-size: var(--text-sm, 12px);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--text-md);
   line-height: 1.55;
 }
 
 .voice-bars, .voice-dots { display: flex; align-items: center; gap: 3px; height: 26px; }
 .voice-bars i { width: 3px; height: 26px; border-radius: 2px; background: currentColor; }
-.voice-bars i { transform: scaleY(calc(var(--rest) + var(--level) * var(--reach, 0))); }
+.voice-bars i { transform: scaleY(calc(var(--rest) + var(--level) * var(--reach))); }
 .voice-bars i:nth-child(1), .voice-bars i:nth-child(5) { --rest: 0.25; --reach: 0.35; }
 .voice-bars i:nth-child(2), .voice-bars i:nth-child(4) { --rest: 0.5; --reach: 0.45; }
 .voice-bars i:nth-child(3) { --rest: 0.35; --reach: 0.65; }

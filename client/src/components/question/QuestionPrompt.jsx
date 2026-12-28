@@ -1,23 +1,31 @@
 import { QUESTION_TYPES } from '../../data/interviewGuides'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useRevealedFollowUps } from '../../hooks/useSharedValue'
+import { getTips } from '../../utils/tips'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
 // What everyone in the room sees.
-export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, onBrowse }) {
+export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, interviewType, onBrowse }) {
   const { data: question, failed, retry } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
 
   if (!questionId) {
     return (
-      <div style={styles.empty}>
+      <div className="empty-state">
         {isInterviewer ? (
           <>
-            <span>No question yet. Everyone in the room will see the one you pick.</span>
-            <button onClick={onBrowse} className="button button-accent button-large">Choose a question</button>
+            <h3>No question yet</h3>
+            <p>Everyone in the room will see the one you pick.</p>
+            <button onClick={onBrowse} className="button button-main">Choose a question</button>
+            <p>Then use Copy link to invite the candidate, and start the timer when they are ready.</p>
           </>
         ) : (
-          <span>The interviewer has not picked a question yet.</span>
+          <>
+            <h3>Waiting for the question</h3>
+            <p>It appears here when the interviewer picks one.</p>
+            <h3>While you wait</h3>
+            <ul>{getTips(interviewType).items.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+          </>
         )}
       </div>
     )
@@ -74,20 +82,16 @@ function FollowUp({ path }) {
   return <div style={styles.followUp}><PlainText text={data} /></div>
 }
 
-const text = { fontSize: '12px', lineHeight: 1.6, color: '#d4d4d4', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
+const text = { fontSize: 'var(--text-md)', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
 
 const styles = {
-  body: { flex: 1, overflow: 'auto', padding: '10px 12px' },
-  empty: {
-    flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px',
-    padding: '12px', color: '#aaa', fontSize: '12px', lineHeight: 1.6, overflow: 'auto',
-  },
-  title: { fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0', overflowWrap: 'anywhere' },
-  meta: { fontSize: '11px', color: '#aaa', margin: '2px 0 10px' },
-  heading: { fontSize: '11px', fontWeight: 'bold', color: '#aaa', margin: '12px 0 4px' },
+  body: { flex: 1, overflow: 'auto', padding: 'var(--space-2) var(--space-3) var(--space-3)' },
+  title: { fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-strong)', overflowWrap: 'anywhere' },
+  meta: { fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '2px 0 10px' },
+  heading: { fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', margin: 'var(--space-3) 0 var(--space-1)' },
   text,
-  example: { ...text, background: '#181818', border: '1px solid #3a3a3a', borderRadius: '4px', padding: '6px 8px' },
-  explanation: { color: '#aaa', marginTop: '4px' },
-  label: { color: '#9cc8f8' },
-  followUp: { ...text, borderLeft: '2px solid #569cd6', paddingLeft: '8px' },
+  example: { ...text, fontFamily: 'var(--font-code)', background: 'var(--surface-sunken)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius)', padding: 'var(--space-2)' },
+  explanation: { color: 'var(--text-muted)', marginTop: 'var(--space-1)', fontFamily: 'var(--font)' },
+  label: { color: 'var(--select-text)' },
+  followUp: { ...text, borderLeft: '2px solid var(--select)', paddingLeft: '8px' },
 }

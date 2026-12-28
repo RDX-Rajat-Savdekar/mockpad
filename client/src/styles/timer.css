@@ -1,39 +1,29 @@
-.timer { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.timer button { background: none; border: 1px solid transparent; border-radius: var(--radius); cursor: pointer; }
-.timer-presets { display: flex; gap: 3px; }
-.timer-presets button { height: 24px; padding: 0 6px; border-color: var(--border); color: var(--text-muted); font-size: var(--text-xs); }
-.timer-presets button:hover { color: var(--text-strong); border-color: var(--border-control); }
-.timer-presets button[aria-pressed='true'] { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
-.timer-display {
-  display: flex;
-  align-items: center;
-  gap: 3px;
+/* One pill: start or pause on the left, and the time, which opens the settings. */
+.timer { display: flex; align-items: center; flex-shrink: 0; height: 28px; background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--radius); }
+.timer > button { display: flex; align-items: center; height: 100%; background: none; border: none; border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.timer > button:hover { background: var(--surface-hover); color: var(--text-strong); }
+.timer .timer-control { justify-content: center; width: 30px; }
+.timer .timer-time { gap: 6px; padding: 0 10px 0 6px; }
+.timer-time svg:first-child { color: var(--select); }
+.timer[data-urgency='soon'] .timer-time > :not(:last-child) { color: var(--amber); }
+.timer[data-urgency='over'] .timer-time > :not(:last-child) { color: var(--error); }
+.timer-arc { transition: stroke-dashoffset 0.5s linear; }
+.timer-digits { min-width: 40px; color: var(--text-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.timer-settings { display: grid; gap: var(--space-2); padding: var(--space-1); }
+.timer-lengths { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); }
+.timer-settings form { display: flex; gap: var(--space-1); }
+.timer-settings input {
+  flex: 1;
+  min-width: 0;
   height: 28px;
-  padding: 0 5px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-}
-.timer-arc { transition: stroke-dashoffset 0.5s linear, stroke 0.4s ease; }
-.timer .timer-digits {
-  min-width: 58px;
-  padding: 2px 4px;
-  font-size: 14px;
-  font-weight: bold;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  cursor: text;
-}
-.timer .timer-digits:disabled { cursor: default; }
-.timer-control { display: grid; place-items: center; width: 22px; height: 22px; color: var(--text); }
-.timer-control:hover { background: var(--surface-hover) !important; }
-.timer-input {
-  width: 58px;
-  padding: 0 2px;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--select);
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
   color: var(--text);
   font-size: var(--text-md);
-  text-align: center;
 }
+.timer-settings input::placeholder { color: var(--text-muted); opacity: 1; }
+.timer-settings p { color: var(--text-muted); font-size: var(--text-xs); }
+.timer-settings [data-invalid] { color: var(--error); }

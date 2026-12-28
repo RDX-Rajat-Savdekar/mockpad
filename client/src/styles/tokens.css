@@ -1,58 +1,70 @@
-/* Values come from the room's toolbars, panels and buttons (pages/Room.jsx). */
+/* The look of the whole site. Colours, sizes and corners are only ever set here. */
+@import '@fontsource/geist-mono/latin-400.css';
+@import '@fontsource/geist-mono/latin-600.css';
+
 :root {
-  --surface: #1e1e1e;
-  --surface-raised: #252525;
-  --surface-bar: #2d2d2d;
-  --surface-hover: #363636;
-  --border-subtle: #3a3a3a;
-  --border: #444;
-  --border-control: #555;
+  --surface: #161616;
+  --surface-raised: #1f1f1f;
+  --surface-bar: #1b1b1b;
+  --surface-hover: #2c2c2c;
+  --surface-sunken: #101010;
+  --border-subtle: #2b2b2b;
+  --border: #303030;
+  --border-control: #444;
+  --control: #2b2b2b;
 
-  --text: #d4d4d4;
-  --text-strong: #e0e0e0;
-  /* The room also uses #888 and #666, which fall below 4.5:1 on these surfaces. */
-  --text-muted: #999;
+  --text: #d6d6d6;
+  --text-strong: #fafafa;
+  --text-muted: #a3a3a3; /* at least 4.5:1 on every surface above */
 
-  --select: #569cd6;
-  --select-text: #7ab3f5;
-  --run: #0e7a0e;
-  --run-active: #0a5a0a;
-  --run-text: #fff;
+  /* Lilac marks what is selected, focused or active. */
+  --select: #c9a0dc;
+  --select-text: #c9a0dc;
+  --row-active: #3a3040;
+  --accent-bg: #2a2330;
+  --accent-border: #7d6489;
+
+  /* The one main button of an area. */
+  --run: #ebebeb;
+  --run-active: #fff;
+  --run-text: #171717;
+
+  /* Red and green only say failed or passed, and what destroys something. */
   --error: #ff7a7a;
-  --role-interviewer: #7ab3f5;
-  --role-interviewee: #f57a7a;
-
-  /* The code editor's stack, so the page and the code share one face. */
-  --font: Menlo, Monaco, Consolas, 'Courier New', monospace;
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-md: 13px;
-  --text-lg: 15px;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 14px;
-  --space-4: 24px;
-  --space-5: 40px;
-  --bar-height: 40px;
-  --radius: 4px;
-
-  /* Room workbench */
-  --surface-sunken: #181818;
-  --control: #3c3c3c;
-  --row-active: #264059;
-  --accent-bg: #1a3a5c;
-  --accent-border: #4a8abf;
-  --danger-bg: #3a1a1a;
-  --danger-border: #a04040;
+  --danger-bg: #2b1717;
+  --danger-border: #6b3030;
   --danger-text: #ff8a8a;
-  --warn-bg: #4a3a00;
-  --warn-text: #ffd07a;
-  --ok-bg: #1a3a1a;
-  --ok-border: #5a9a5a;
+  --ok-bg: #172a19;
+  --ok-border: #3d6b42;
   --ok-text: #8fd88f;
+  --warn-bg: #33290f;
+  --warn-border: #6e5a24;
+  --warn-text: #ffd07a;
   --amber: #d4a44a;
-  --title-height: 40px;
-  --status-height: 28px;
-  --tab-height: 36px;
+
+  --role-interviewer: #c9a0dc;
+  --role-interviewee: #8fc7d8;
+  --code-text: #ce9178; /* `code` inside a sentence, as strings look in the editor */
+
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-code: 'Geist Mono', Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-md: 12px;
+  --text-lg: 14px;
+  --text-xl: 18px;
+
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 20px;
+  --space-4: 36px;
+  --space-5: 56px;
+
+  /* Cards, buttons, fields and dialogs. Small controls and what sits against an edge use the other. */
+  --radius: 14px;
+  --radius-small: 6px;
+
+  --bar-height: 44px;
+  --title-height: 44px;
+  --status-height: 26px;
+  --tab-height: 38px;
 }

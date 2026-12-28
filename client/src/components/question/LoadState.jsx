@@ -9,9 +9,9 @@ export default function LoadState({ failed, retry, what }) {
 }
 
 const styles = {
-  text: { color: '#aaa', fontSize: '12px', lineHeight: 1.6, padding: '4px 0' },
+  text: { color: 'var(--text-muted)', fontSize: 'var(--text-md)', lineHeight: 1.6, padding: '4px 0' },
   btn: {
-    background: 'none', border: '1px solid #666', borderRadius: '4px', color: '#d4d4d4',
-    fontSize: '12px', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
+    background: 'none', border: '1px solid var(--border-control)', borderRadius: 'var(--radius)', color: 'var(--text)',
+    fontSize: 'var(--text-md)', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
   },
 }

@@ -28,13 +28,13 @@ export default class ErrorBoundary extends Component {
 const styles = {
   page: {
     height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
-    justifyContent: 'center', gap: '12px', background: '#141416',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
+    justifyContent: 'center', gap: '12px', background: 'var(--surface)',
+    fontFamily: 'var(--font)',
   },
-  title: { color: '#fff', fontSize: '22px' },
-  text: { color: '#8E9AA8', fontSize: '14px' },
+  title: { color: 'var(--text-strong)', fontSize: 'var(--text-xl)' },
+  text: { color: 'var(--text-muted)', fontSize: 'var(--text-lg)' },
   button: {
-    background: '#3B82F6', color: '#fff', border: 'none', borderRadius: '6px',
-    padding: '10px 18px', fontSize: '14px', fontWeight: '600', cursor: 'pointer',
+    background: 'var(--run)', color: 'var(--run-text)', border: 'none', borderRadius: 'var(--radius)',
+    padding: '10px 18px', fontSize: 'var(--text-lg)', fontWeight: '600', cursor: 'pointer',
   },
 }

@@ -231,38 +231,38 @@ export default function QuestionPicker({ sharedMap, yText, onClose }) {
 }
 
 const control = {
-  background: '#3c3c3c', color: '#d4d4d4', border: '1px solid #666', borderRadius: '4px',
-  padding: '5px 8px', fontSize: '12px', fontFamily: 'var(--font)',
+  background: 'var(--control)', color: 'var(--text)', border: '1px solid var(--border-control)', borderRadius: 'var(--radius)',
+  padding: '6px 12px', fontSize: 'var(--text-md)', fontFamily: 'var(--font)',
 }
 
 const styles = {
   dialog: {
     margin: 'auto', width: 'min(760px, calc(100vw - 32px))', maxHeight: 'min(600px, calc(100vh - 32px))',
     flexDirection: 'column', display: 'flex', padding: 0, overflow: 'hidden',
-    background: '#1e1e1e', color: '#d4d4d4', border: '1px solid #444', borderRadius: '8px',
-    boxShadow: '0 0 0 100vmax rgba(0,0,0,0.55)', fontFamily: 'var(--font)',
+    background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--radius)',
+    boxShadow: '0 0 0 100vmax rgb(0 0 0 / 0.6)', fontFamily: 'var(--font)',
   },
-  header: { display: 'flex', alignItems: 'center', padding: '10px 14px', background: '#2d2d2d', borderBottom: '1px solid #444' },
-  title: { flex: 1, fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0' },
-  closeBtn: { background: 'none', border: 'none', color: '#bbb', fontSize: '14px', cursor: 'pointer', padding: '2px 6px' },
-  filters: { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '10px 14px', borderBottom: '1px solid #3a3a3a' },
+  header: { display: 'flex', alignItems: 'center', padding: '12px 16px', background: 'var(--surface-bar)', borderBottom: '1px solid var(--border)' },
+  title: { flex: 1, fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-strong)' },
+  closeBtn: { background: 'none', border: 'none', color: 'var(--text)', fontSize: 'var(--text-lg)', cursor: 'pointer', padding: '2px 6px' },
+  filters: { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' },
   search: { ...control, flex: '1 1 220px', minWidth: 0 },
   select: control,
   list: { height: '400px', overflow: 'auto', padding: '4px 0' },
-  message: { height: '400px', padding: '16px 14px', fontSize: '12px', color: '#aaa' },
+  message: { height: '400px', padding: '16px 14px', fontSize: 'var(--text-md)', color: 'var(--text-muted)' },
   row: (active) => ({
-    display: 'flex', gap: '12px', alignItems: 'baseline', padding: '6px 14px', cursor: 'pointer',
-    background: active ? '#264059' : 'none', boxShadow: active ? 'inset 2px 0 #569cd6' : 'none',
+    display: 'flex', gap: '12px', alignItems: 'baseline', padding: '8px 16px', cursor: 'pointer',
+    background: active ? 'var(--row-active)' : 'none', boxShadow: active ? 'inset 2px 0 var(--select)' : 'none',
   }),
-  rowTitle: { flex: 1, minWidth: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  rowMeta: { flexShrink: 0, fontSize: '11px', color: '#b0b0b0' },
+  rowTitle: { flex: 1, minWidth: 0, fontSize: 'var(--text-md)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  rowMeta: { flexShrink: 0, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' },
   footer: {
-    display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '7px 14px',
-    background: '#252525', borderTop: '1px solid #3a3a3a', fontSize: '11px', color: '#aaa',
+    display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '8px 16px',
+    background: 'var(--surface-raised)', borderTop: '1px solid var(--border-subtle)', fontSize: 'var(--text-xs)', color: 'var(--text-muted)',
   },
-  confirm: { padding: '16px 14px', fontSize: '13px', lineHeight: 1.6 },
+  confirm: { padding: '16px 14px', fontSize: 'var(--text-md)', lineHeight: 1.6 },
   actions: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '16px' },
   btn: { ...control, cursor: 'pointer', padding: '6px 12px' },
-  dangerBtn: { background: '#4a1f1f', borderColor: '#a04040', color: '#ffb0b0' },
-  warning: { color: '#ffd07a' },
+  dangerBtn: { background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', color: 'var(--danger-text)' },
+  warning: { color: 'var(--warn-text)' },
 }
