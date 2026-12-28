@@ -1,6 +1,15 @@
 // The room's timer. Every tab in the room reads these keys, so their format is fixed:
 // timerRunning, timerStartedAt, timerElapsed, and timerDuration (null counts up).
 
+export const TIMER_MINUTES = [30, 45, 60]
+
+// "13" is 13 minutes and "1:30" a minute and a half. Anything else is null.
+export function parseTimerLength(text) {
+  const match = text.trim().match(/^(\d+)(?::(\d{1,2}))?$/)
+  const ms = match ? (Number(match[1]) * 60 + Number(match[2] ?? 0)) * 1000 : 0
+  return ms > 0 ? ms : null
+}
+
 // Anyone in the room can write these, so anything but a number counts as not set.
 export const asNumber = (value, fallback) => (Number.isFinite(value) ? value : fallback)
 

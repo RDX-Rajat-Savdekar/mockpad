@@ -9,7 +9,7 @@ const ELEMENT_SYNC_MS = 150
 const POINTER_SYNC_MS = 50
 
 const SYSTEM_DESIGN_DEFAULTS = {
-  viewBackgroundColor: '#1e1f26',   // dark grey-blue canvas
+  viewBackgroundColor: '#161616',   // --surface, which the canvas cannot read
   gridSize: 20,                     // dot grid for alignment
   currentItemRoughness: 0,          // smooth edges, not hand-drawn
   currentItemStrokeWidth: 2,

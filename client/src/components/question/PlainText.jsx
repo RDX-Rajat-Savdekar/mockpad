@@ -6,4 +6,4 @@ export default function PlainText({ text }) {
   ))
 }
 
-const codeStyle = { color: '#ce9178', fontFamily: 'inherit' }
+const codeStyle = { color: 'var(--code-text)', fontFamily: 'var(--font-code)' }
