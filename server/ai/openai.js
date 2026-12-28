@@ -2,6 +2,7 @@
 //   https://developers.openai.com/api/reference/resources/responses/methods/create
 //   https://developers.openai.com/api/reference/resources/responses/streaming-events
 //   https://developers.openai.com/api/docs/guides/error-codes
+// Meta's API for its Muse models takes the same requests and sends the same events.
 const { AiError } = require('./errors')
 
 const MAX_EVENT_CHARS = 2_000_000 // the final event repeats the whole reply
@@ -35,18 +36,23 @@ async function* readEvents(body) {
   }
 }
 
-function createOpenAi(env) {
-  const { OPENAI_API_KEY: key, OPENAI_MODEL: model } = env
-  if (!key || !model) return { off: 'OPENAI_API_KEY and OPENAI_MODEL are both needed' }
+// `name` starts the settings' names, such as MUSE_API_KEY. Each provider has its own key,
+// because OPENAI_API_KEY also turns on the voice interviewer and is sent to OpenAI.
+const createProvider = (name, label, defaults) => (env) => {
+  const key = env[`${name}_API_KEY`]
+  const model = env[`${name}_MODEL`] || defaults.model
+  const effort = env[`${name}_REASONING_EFFORT`] || defaults.effort
+  if (!key) return { off: `${name}_API_KEY is not set` }
+  if (!model) return { off: `${name}_MODEL is not set` }
 
-  const base = env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
+  const base = env[`${name}_BASE_URL`] || defaults.base
   const { protocol, hostname } = new URL(base)
   if (protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(hostname)) {
-    return { off: 'OPENAI_BASE_URL must use https' }
+    return { off: `${name}_BASE_URL must use https` }
   }
 
   return {
-    label: 'OpenAI',
+    label,
     paid: true,
     // Yields text. Returns true if the reply was cut short by the length limit.
     async* ask({ instructions, messages, maxTokens, personHash, signal }) {
@@ -58,7 +64,7 @@ function createOpenAi(env) {
           instructions,
           input: messages,
           max_output_tokens: maxTokens, // includes any reasoning
-          ...(env.OPENAI_REASONING_EFFORT && { reasoning: { effort: env.OPENAI_REASONING_EFFORT } }),
+          ...(effort && { reasoning: { effort } }),
           safety_identifier: personHash,
           store: false,
           stream: true,
@@ -83,4 +89,8 @@ function createOpenAi(env) {
   }
 }
 
-module.exports = { createOpenAi }
+module.exports = {
+  createOpenAi: createProvider('OPENAI', 'OpenAI', { base: 'https://api.openai.com/v1' }),
+  // Minimal effort answered this round's questions as well as medium, in half the time.
+  createMuse: createProvider('MUSE', 'Muse (Meta)', { base: 'https://api.meta.ai/v1', model: 'muse-spark-1.3', effort: 'minimal' }),
+}

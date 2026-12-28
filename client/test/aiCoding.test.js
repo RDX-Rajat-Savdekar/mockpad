@@ -26,6 +26,11 @@ test('finds edits among text, in or out of a code block, sharing one file name',
   assert.deepEqual(parseReply(`**FILE: \`desk.py\`**\n\`\`\`python\n${EDIT.split('\n').slice(1).join('\n')}\n\`\`\``, true), [edits[0]])
 })
 
+test('a second divider at the end of an edit is not written to the file', () => {
+  const [edit] = parseReply(EDIT.replace('\n>>>>>>>', '\n=======\n>>>>>>>'), true)
+  assert.equal(edit.replace, 'a = 2\nb = 3')
+})
+
 test('an edit is not offered until all of it has arrived', () => {
   for (let end = EDIT.indexOf('SEARCH') + 7; end < EDIT.length; end++) {
     assert.deepEqual(parseReply(EDIT.slice(0, end), true).map((p) => p.type), ['writing'])
