@@ -10,10 +10,10 @@ const { accessCodeProblem } = require('../accessCode')
 const { createClaudeCli } = require('./claudeCli')
 const { AiError } = require('./errors')
 const { createLimits } = require('./limits')
-const { createOpenAi } = require('./openai')
+const { createMuse, createOpenAi } = require('./openai')
 const { buildPrompt } = require('./prompt')
 
-const PROVIDERS = { openai: createOpenAi, 'claude-cli': createClaudeCli }
+const PROVIDERS = { muse: createMuse, openai: createOpenAi, 'claude-cli': createClaudeCli }
 const UNLOCKED_FOR_MS = 90 * 60 * 1000 // as long as a room can live
 const MAX_UNLOCKED = 100
 const MAX_BODY_BYTES = 400 * 1024
@@ -31,7 +31,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest()
 
 function chooseProvider(env) {
   if (!env.AI_PROVIDER) return { off: 'AI_PROVIDER is not set' }
-  if (!Object.hasOwn(PROVIDERS, env.AI_PROVIDER)) return { off: 'AI_PROVIDER is not one of openai, claude-cli' }
+  if (!Object.hasOwn(PROVIDERS, env.AI_PROVIDER)) return { off: 'AI_PROVIDER is not one of muse, openai, claude-cli' }
   const provider = PROVIDERS[env.AI_PROVIDER](env)
   if (provider.off || !provider.paid) return provider
   const problem = accessCodeProblem(env)

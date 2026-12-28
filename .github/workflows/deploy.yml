@@ -33,3 +33,4 @@ jobs:
             pm2 start ecosystem.config.cjs
             pm2 save
             node check-health.js
+            free -m

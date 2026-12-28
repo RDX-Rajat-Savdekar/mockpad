@@ -161,13 +161,15 @@ ADMIN_PASSKEY=<your-secret>            # ⚠️ required in production — see S
 
 ### Paid AI features
 
-Two features can use OpenAI: the voice interviewer and the assistant in AI coding rounds. Both are off by default, and rooms work without them. Set these on the server:
+Two features can use a paid service: the voice interviewer (OpenAI) and the assistant in AI coding rounds (Meta's Muse or OpenAI). Both are off by default, and rooms work without them. Set these on the server:
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `OPENAI_API_KEY` | both | The key never leaves the server. Turns on the voice interviewer, together with the access code. |
+| `OPENAI_API_KEY` | both | Only ever sent to OpenAI. Turns on the voice interviewer, together with the access code. |
 | `AI_ACCESS_CODE` | both | At least 16 characters and different from the admin passkey, or both stay off. It is asked for in the room before anything is spent. |
-| `AI_PROVIDER` | assistant | `openai` or `claude-cli`. Off if empty. |
+| `AI_PROVIDER` | assistant | `muse`, `openai` or `claude-cli`. Off if empty. |
+| `MUSE_API_KEY` | assistant | Needed for `muse`. Does not turn on the voice interviewer. |
+| `MUSE_MODEL`, `MUSE_REASONING_EFFORT`, `MUSE_BASE_URL` | assistant | Optional. Default `muse-spark-1.3`, `minimal` and Meta's API. |
 | `OPENAI_MODEL` | assistant | Needed for `openai`. |
 | `OPENAI_REASONING_EFFORT` | assistant | Optional, passed on as is. |
 | `OPENAI_BASE_URL` | assistant | Optional. Must use https unless it is on this computer. |
