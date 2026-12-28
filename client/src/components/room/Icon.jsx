@@ -20,6 +20,19 @@ const PATHS = {
 }
 
 export default function Icon({ name, size = 16 }) {
+  if (name === 'assistant') {
+    return (
+      <img
+        src="/assistant-avatar.jpg"
+        width={size + 2}
+        height={size + 2}
+        alt=""
+        aria-hidden="true"
+        className="icon"
+        style={{ borderRadius: '50%', objectFit: 'cover' }}
+      />
+    )
+  }
   return (
     <svg
       width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="icon"
