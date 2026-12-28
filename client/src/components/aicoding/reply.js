@@ -27,6 +27,8 @@ export function parseReply(reply, withEdits) {
     if (open?.type === 'edit') {
       if (/^={5,9}$/.test(mark) && open.side === 'search') open.side = 'replace'
       else if (/^>{5,9} REPLACE$/.test(mark) && open.side === 'replace') {
+        // Some models close an edit with a second divider, which is never part of the file.
+        if (/^={7}$/.test(open.replace.at(-1)?.trim())) open.replace.pop()
         parts.push({ type: 'edit', path: open.path, search: open.search.join('\n'), replace: open.replace.join('\n') })
         open = open.fenced ? { type: 'code', lines: [] } : null
       } else open[open.side].push(line)

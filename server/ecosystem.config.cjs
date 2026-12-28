@@ -20,8 +20,8 @@ module.exports = {
       cwd: __dirname,
       instances: 1,
       exec_mode: 'fork',
-      // Restart before the 256MB Fly.io VM OOMs
-      max_memory_restart: '160M',
+      // Normal use settles near 160 MB. The droplet has 1 GB; deploys print what is free.
+      max_memory_restart: '256M',
       node_args: '--max-old-space-size=128',
       exp_backoff_restart_delay: 1000,
       max_restarts: 20,
