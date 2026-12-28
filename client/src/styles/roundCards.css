@@ -32,6 +32,9 @@
 .round-cards li[data-picked] { z-index: 3; transform: translateY(8px) scale(1.14); }
 
 .round-tilt, .round-flip { width: 100%; height: 100%; transform-style: preserve-3d; }
+/* The wrappers lie in the same plane as the card, so without this they take some of its clicks. */
+.round-tilt, .round-flip { pointer-events: none; }
+.round-face, .round-back { pointer-events: auto; }
 .round-tilt {
   transform: rotateX(calc((0.5 - var(--y, 0.5)) * 16deg)) rotateY(calc((var(--x, 0.5) - 0.5) * 16deg));
   transition: transform 180ms ease-out;
