@@ -83,6 +83,28 @@ test('streams an OpenAI answer and sends the documented request', async () => {
   assert.match(body.safety_identifier, /^[0-9a-f]{64}$/)
 })
 
+test('Muse has its own key and defaults, and never gets the OpenAI key', async () => {
+  const calls = []
+  const muse = await listen((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => { body += chunk })
+    req.on('end', () => { calls.push({ headers: req.headers, body: JSON.parse(body) }); says('hello')(req, res) })
+  })
+  const { ask, call, unlock } = await start({
+    openai: says('wrong service'),
+    env: { AI_PROVIDER: 'muse', MUSE_API_KEY: 'muse-test-key', MUSE_BASE_URL: `${muse}/v1` },
+  })
+  assert.equal((await (await call('/ai/status?room=open')).json()).label, 'Muse (Meta)')
+  assert.equal((await ask()).status, 401)
+  await unlock()
+  assert.equal((await ask()).text, 'hello')
+  assert.equal(calls[0].headers.authorization, 'Bearer muse-test-key')
+  assert.deepEqual([calls[0].body.model, calls[0].body.reasoning], ['muse-spark-1.3', { effort: 'minimal' }])
+
+  const { call: without } = await start({ openai: says('ok'), env: { AI_PROVIDER: 'muse' } })
+  assert.deepEqual(await (await without('/ai/status')).json(), { available: false })
+})
+
 test('events split across network chunks are put back together', async () => {
   const { ask, unlock } = await start({
     openai: async (req, res) => {
