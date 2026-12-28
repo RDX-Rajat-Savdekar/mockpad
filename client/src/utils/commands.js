@@ -1,4 +1,5 @@
 import { INTERVIEW_TYPES, LANGUAGES, ROLES } from '../data/roomOptions.js'
+import { TIMER_MINUTES } from './timer.js'
 
 const SHORTCUTS = {
   palette: { key: 'p', shift: true },
@@ -26,8 +27,9 @@ export function shortcutLabel(id, isMac) {
 
 const others = (options, current) => Object.keys(options).filter((id) => id !== current)
 
-// Everything the palette offers right now. `ownsRun` means the open tab runs its own code. It must never offer more than the room's
-// own buttons give this role. `panels` are the ones this role can open.
+// Everything the palette offers right now, which must never be more than the room's own
+// buttons give this role. `ownsRun` means the open tab runs its own code. `panels` are the
+// ones this role can open.
 export function buildCommands({
   panels,
   role, language, interviewType, hasQuestion, isRunning, timerRunning, sideOpen, bottomOpen,
@@ -52,10 +54,14 @@ export function buildCommands({
       ? { id: 'timer-pause', label: 'Pause timer', keywords: 'stop clock' }
       : { id: 'timer-start', label: 'Start timer', keywords: 'clock' },
     { id: 'timer-reset', label: 'Reset timer', keywords: 'clock' },
+    ...TIMER_MINUTES.map((minutes) => ({ id: `timer-length:${minutes}`, label: `Set timer to ${minutes} minutes`, keywords: 'length countdown' })),
+    { id: 'timer-length:up', label: 'Use timer as a stopwatch', keywords: 'length count up' },
+    { id: 'timer-custom', label: 'Set a custom timer length', keywords: 'minutes seconds countdown' },
     { id: 'copy-link', label: 'Copy room link', keywords: 'share invite url' },
     ...(ownsRun ? [] : others(LANGUAGES, language)).map((id) => ({
       id: `language:${id}`, label: `Change language to ${LANGUAGES[id].label}`, keywords: id,
     })),
+    { id: 'people', label: 'Show people in the room', keywords: 'who roles participants' },
     ...others(ROLES, role).map((id) => ({
       id: `role:${id}`, label: `Change my role to ${ROLES[id].label.toLowerCase()}`,
     })),
@@ -67,6 +73,7 @@ export function buildCommands({
     { id: 'voice', label: 'Open voice interviewer', keywords: 'ai call speak talk bubble' },
     { id: 'save-copy', label: 'Save a copy to History', keywords: 'keep download session' },
     { id: 'summary', label: 'Open summary', keywords: 'export download markdown' },
+    { id: 'tips', label: 'Open interview tips', keywords: 'advice before start' },
     { id: 'help', label: 'Open help', keywords: 'features shortcuts' },
     isInterviewer && { id: 'end', label: 'End interview', keywords: 'close delete room' },
   ].filter(Boolean)

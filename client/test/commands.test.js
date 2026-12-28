@@ -25,6 +25,12 @@ test('offers what can be done now, not what is already so', () => {
   assert.strictEqual(new Set(ids()).size, ids().length)
 })
 
+test('everything in the menus of the title bar is in the palette too', () => {
+  for (const id of ['people', 'timer-length:30', 'timer-length:up', 'timer-custom', 'swap-roles', 'type:general', 'save-copy', 'summary', 'tips', 'help', 'reset-editor', 'end']) {
+    assert.ok(ids().includes(id), id)
+  }
+})
+
 test('search ranks what was meant first', () => {
   assert.strictEqual(search('run')[0], 'run')
   assert.strictEqual(search('java')[0], 'language:java')

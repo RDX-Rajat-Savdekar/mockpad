@@ -1,32 +1,26 @@
 import Icon from './Icon'
 
-// An icon is lit while its section is on screen, and clicking a lit one hides the panel.
-// `top` is the section above the tabs: { id: 'question', label, icon }.
-export default function ActivityBar({ top, panels, layout, onSummary, onHelp, shortcut }) {
+// One panel is open at a time. Its icon is lit, and pressing a lit one hides the panel.
+export default function ActivityBar({ panels, layout, shortcut }) {
   return (
     <nav className="activity-bar" aria-label="Side panel">
-      {[top, ...panels].map(({ id, label, icon }) => {
-        const lit = layout.sideOpen && (id === 'question' || id === layout.sideTab)
+      {panels.map(({ id, label, short, icon, isNew }) => {
+        const lit = layout.sideOpen && id === layout.sideTab
         return (
           <button
             key={id}
             className="activity-button"
-            aria-label={label}
+            aria-label={isNew ? `${label}, new` : label}
             aria-pressed={lit}
-            data-tip={lit ? `${label}: hide side panel (${shortcut('toggle-side')})` : label}
+            title={lit ? `Hide ${label.toLowerCase()} (${shortcut('toggle-side')})` : label}
             onClick={() => (lit ? layout.toggleSide() : layout.show(id))}
           >
-            <Icon name={icon} size={22} />
+            <Icon name={icon} size={20} />
+            <span>{short ?? label}</span>
+            {isNew && <i className="activity-new" />}
           </button>
         )
       })}
-      <div className="grow" />
-      <button className="activity-button" aria-label="Summary" data-tip="Summary: view and download" onClick={onSummary}>
-        <Icon name="summary" size={22} />
-      </button>
-      <button className="activity-button" aria-label="Help" data-tip="Help" onClick={onHelp}>
-        <Icon name="help" size={22} />
-      </button>
     </nav>
   )
 }

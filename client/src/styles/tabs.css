@@ -21,22 +21,23 @@
     linear-gradient(-90deg, rgb(0 0 0 / 0.6), transparent) 100% 0 / 14px 100% no-repeat scroll;
 }
 .tab {
+  position: relative;
+  display: flex;
+  align-items: center;
   flex-shrink: 0;
   min-height: calc(var(--tab-height) - 1px);
+}
+.tab > [role='tab'] {
+  align-self: stretch;
   padding: 0 var(--space-3);
   background: none;
   border: none;
-  border-top: 2px solid transparent;
-  border-right: 1px solid var(--border-subtle);
   color: var(--text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   white-space: nowrap;
   cursor: pointer;
 }
-.tab:hover { color: var(--text); }
-.tab[aria-selected='true'] {
-  background: var(--surface);
-  border-top-color: var(--select);
-  color: var(--text-strong);
-}
-.tab-new { color: var(--ok-text); font-size: var(--text-xs); }
+.tab > [role='tab']:hover { color: var(--text); }
+.tab > [aria-selected='true'] { color: var(--text-strong); }
+.tab:has(> [aria-selected='true']) { background: var(--surface); box-shadow: inset 0 2px var(--select); }
+.tab > .icon-button { width: 20px; height: 20px; margin: 0 8px 0 -12px; }

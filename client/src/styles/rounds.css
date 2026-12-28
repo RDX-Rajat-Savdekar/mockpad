@@ -4,12 +4,12 @@
   min-height: 0;
   height: 100%;
   overflow: auto;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
   color: var(--text);
-  font: var(--text-sm)/1.6 var(--font);
+  font: var(--text-md)/1.6 var(--font);
   overflow-wrap: anywhere;
 }
-.rd-page { height: auto; padding: 0; overflow: visible; font-size: var(--text-md); }
+.rd-page { height: auto; padding: 0; overflow: visible; }
 .rd :focus-visible, .rd-shapes :focus-visible { outline: 2px solid var(--select-text); outline-offset: 2px; }
 .rd h3 { margin-bottom: var(--space-1); font-size: var(--text-md); color: var(--text-strong); }
 .rd-muted { color: var(--text-muted); }
@@ -20,7 +20,7 @@
 
 .rd-btn, .rd-file {
   display: inline-block;
-  padding: 4px 10px;
+  padding: 4px var(--space-2);
   background: none;
   border: 1px solid var(--border-control);
   border-radius: var(--radius);
@@ -32,7 +32,7 @@
 }
 .rd-btn:hover, .rd-file:hover { background: var(--surface-hover); }
 .rd-btn:disabled { color: var(--text-muted); border-color: var(--border); cursor: default; }
-.rd-main { background: var(--run); border-color: var(--run); color: var(--run-text); font-weight: bold; }
+.rd-main { background: var(--run); border-color: var(--run); color: var(--run-text); font-weight: 600; }
 .rd-main:hover { background: var(--run-active); }
 .rd-main:disabled { background: none; font-weight: normal; }
 .rd-link { padding: 0; background: none; border: none; color: var(--select-text); font: inherit; cursor: pointer; }
@@ -47,7 +47,7 @@
   display: block;
   width: 100%;
   margin-top: var(--space-1);
-  padding: 6px 8px;
+  padding: 8px var(--space-2);
   background: var(--surface-raised);
   border: 1px solid var(--border-control);
   border-radius: var(--radius);
@@ -59,7 +59,7 @@
 
 /* ── Scorecard ── */
 .rd-skill { min-width: 0; border: none; }
-.rd-skill legend { color: var(--text-strong); font-weight: bold; }
+.rd-skill legend { color: var(--text-strong); font-weight: 600; }
 .rd-scale { display: flex; gap: var(--space-1); margin: var(--space-1) 0; }
 .rd-scale label { position: relative; flex: 1; max-width: 72px; }
 .rd-scale input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -71,7 +71,7 @@
   text-align: center;
 }
 .rd-scale input:hover + span { background: var(--surface-hover); }
-.rd-scale input:checked + span { background: #264059; border-color: var(--select); color: #fff; font-weight: bold; }
+.rd-scale input:checked + span { background: var(--row-active); border-color: var(--select); color: var(--text-strong); font-weight: 600; }
 .rd-scale input:focus-visible + span { outline: 2px solid var(--select-text); outline-offset: 2px; }
 .rd summary { cursor: pointer; }
 .rd-levels { padding-left: 22px; color: var(--text); }
@@ -93,13 +93,13 @@
   padding: 1px 8px;
   background: none;
   border: 1px solid var(--border-control);
-  border-radius: 20px;
+  border-radius: var(--radius);
   color: var(--text);
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
 }
-.rd-tag[aria-pressed='true'] { background: #264059; border-color: var(--select); color: #fff; }
+.rd-tag[aria-pressed='true'] { background: var(--row-active); border-color: var(--select); color: var(--text-strong); }
 .rd-tags { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); border: none; }
 .rd-tags label { display: flex; align-items: center; gap: 5px; }
 .rd dt { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--text-xs); }
@@ -112,7 +112,7 @@
 .rd input[type='checkbox'] { accent-color: var(--select); }
 
 .rd-center { flex: 1; min-height: 0; }
-.rd-center > .rd { padding-inline: max(12px, calc((100% - 760px) / 2)); font-size: var(--text-md); }
+.rd-center > .rd { padding-inline: max(var(--space-3), calc((100% - 760px) / 2)); font-size: var(--text-md); }
 
 /* ── Starter shapes above the whiteboard ── */
 .rd-shapes {
@@ -133,10 +133,10 @@
   max-height: 320px;
   padding: var(--space-2);
   overflow: auto;
-  background: #181818;
+  background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
-  font: var(--text-sm)/1.6 var(--font);
+  font: var(--text-md)/1.6 var(--font-code);
 }
 
 .rd-plain { list-style: none; }

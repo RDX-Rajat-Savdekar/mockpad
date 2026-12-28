@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
+import Icon from './room/Icon'
 import '../styles/tabs.css'
 
-// tabs: [{ id, label, isNew }]. Each tab shows the element with the id `panel-<id>`.
+// tabs: [{ id, label, onClose }]. Each tab shows the element with the id `panel-<id>`.
 export default function Tabs({ label, tabs, active, onSelect, className = '', children }) {
   const listRef = useRef(null)
 
@@ -27,7 +28,7 @@ export default function Tabs({ label, tabs, active, onSelect, className = '', ch
     if (to === undefined) return
     e.preventDefault()
     onSelect(tabs[to].id)
-    listRef.current.children[to].focus()
+    listRef.current.querySelectorAll('[role="tab"]')[to].focus()
   }
 
   return (
@@ -41,17 +42,20 @@ export default function Tabs({ label, tabs, active, onSelect, className = '', ch
         onWheel={(e) => { listRef.current.scrollLeft += e.deltaY }}
       >
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab"
-            aria-selected={tab.id === active}
-            aria-controls={`panel-${tab.id}`}
-            tabIndex={tab.id === active ? 0 : -1}
-            onClick={() => onSelect(tab.id)}
-            className="tab"
-          >
-            {tab.label}{tab.isNew && <span className="tab-new"> New</span>}
-          </button>
+          <div key={tab.id} role="presentation" className="tab">
+            <button
+              role="tab"
+              aria-selected={tab.id === active}
+              aria-controls={`panel-${tab.id}`}
+              tabIndex={tab.id === active ? 0 : -1}
+              onClick={() => onSelect(tab.id)}
+            >
+              {tab.label}
+            </button>
+            {tab.onClose && (
+              <button className="icon-button" aria-label={`Close ${tab.label}`} onClick={tab.onClose}><Icon name="close" size={12} /></button>
+            )}
+          </div>
         ))}
       </div>
       {children}

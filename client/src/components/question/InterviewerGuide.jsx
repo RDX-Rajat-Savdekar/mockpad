@@ -19,7 +19,6 @@ export default function InterviewerGuide({ sharedMap, interviewType }) {
   const guideId = guideFor({ questionType: question?.type, startedAs, interviewType })
   return (
     <div key={questionId} style={styles.body} tabIndex={0} role="region" aria-label="Interviewer guide">
-      <div style={styles.muted}>Only you see this</div>
       <PhaseGuide key={guideId} guide={GUIDES[guideId]} sharedMap={sharedMap} />
       {question && <QuestionNotes question={question} sharedMap={sharedMap} />}
     </div>
@@ -168,38 +167,38 @@ function Section({ title, children }) {
   )
 }
 
-const text = { fontSize: '12px', lineHeight: 1.6, color: '#d4d4d4', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
+const text = { fontSize: 'var(--text-md)', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }
 
 const styles = {
-  body: { flex: 1, overflow: 'auto', padding: '10px 12px' },
+  body: { flex: 1, overflow: 'auto', padding: 'var(--space-2) var(--space-3) var(--space-3)' },
   phaseRow: { display: 'flex', alignItems: 'center', gap: '6px' },
-  phaseName: { fontSize: '14px', fontWeight: 'bold', color: '#e0e0e0' },
-  count: { fontSize: '11px', color: '#aaa' },
-  muted: { fontSize: '12px', color: '#aaa', lineHeight: 1.6 },
-  heading: { fontSize: '11px', fontWeight: 'bold', color: '#aaa', margin: '10px 0 2px' },
+  phaseName: { fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-strong)' },
+  count: { fontSize: 'var(--text-xs)', color: 'var(--text-muted)' },
+  muted: { fontSize: 'var(--text-md)', color: 'var(--text-muted)', lineHeight: 1.6 },
+  heading: { fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', margin: 'var(--space-2) 0 var(--space-1)' },
   watch: { ...text, whiteSpace: 'normal', paddingLeft: '16px' },
   hint: {
-    ...text, marginTop: '10px', padding: '6px 8px', background: '#1b2733',
-    borderLeft: '2px solid #569cd6', borderRadius: '0 4px 4px 0',
+    ...text, marginTop: 'var(--space-2)', padding: 'var(--space-1) var(--space-2)', background: 'var(--accent-bg)',
+    borderLeft: '2px solid var(--select)', borderRadius: '0 var(--radius-small) var(--radius-small) 0',
   },
   hintRow: { display: 'flex', alignItems: 'center', gap: '6px', minHeight: '22px' },
-  hintLabel: { flex: 1, fontSize: '11px', color: '#9cc8f8' },
-  source: { fontSize: '11px', color: '#aaa', marginTop: '8px' },
+  hintLabel: { flex: 1, fontSize: 'var(--text-xs)', color: 'var(--select-text)' },
+  source: { fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: '8px' },
   divider: {
-    fontSize: '11px', fontWeight: 'bold', color: '#aaa',
-    borderTop: '1px solid #3a3a3a', marginTop: '10px', padding: '10px 0 4px',
+    fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)',
+    borderTop: '1px solid var(--border-subtle)', marginTop: 'var(--space-3)', padding: 'var(--space-2) 0 var(--space-1)',
   },
-  section: { borderBottom: '1px solid #2e2e2e' },
-  summary: { fontSize: '12px', color: '#ccc', padding: '5px 0', cursor: 'pointer' },
+  section: { borderBottom: '1px solid var(--border-subtle)' },
+  summary: { fontSize: 'var(--text-md)', color: 'var(--text)', padding: '5px 0', cursor: 'pointer' },
   text,
   code: {
-    ...text, whiteSpace: 'pre', overflow: 'auto', background: '#181818', fontFamily: 'var(--font)',
-    border: '1px solid #3a3a3a', borderRadius: '4px', padding: '8px', marginTop: '6px',
+    ...text, whiteSpace: 'pre', overflow: 'auto', background: 'var(--surface-sunken)', fontFamily: 'var(--font-code)',
+    border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius)', padding: '8px', marginTop: '6px',
   },
   followUp: { display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '4px 0' },
-  shown: { fontSize: '11px', color: '#8fd88f', padding: '3px 0', flexShrink: 0 },
+  shown: { fontSize: 'var(--text-xs)', color: 'var(--ok-text)', padding: '3px 0', flexShrink: 0 },
   btn: {
-    background: 'none', border: '1px solid #555', borderRadius: '4px', color: '#ccc', flexShrink: 0,
-    fontSize: '11px', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
+    background: 'none', border: '1px solid var(--border-control)', borderRadius: 'var(--radius)', color: 'var(--text)', flexShrink: 0,
+    fontSize: 'var(--text-xs)', fontFamily: 'var(--font)', padding: '2px 8px', cursor: 'pointer',
   },
 }
