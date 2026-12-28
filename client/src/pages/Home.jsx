@@ -3,8 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import PageBar from '../components/PageBar'
 import QBankLinks from '../components/QBankLinks'
 import RoomPreview from '../components/RoomPreview'
+import RoundCards from '../components/RoundCards'
 import VideoList from '../components/VideoList'
-import { ROUND_LIST, roundPath } from '../data/rounds/list'
+import { roundPath } from '../data/rounds/list'
 import { VIDEOS } from '../data/videos'
 import { generateRoomId, setUsername, getUsername } from '../utils/roomId'
 import { parseRoomInput } from '../utils/roomLink'
@@ -116,21 +117,12 @@ export default function Home() {
             <button type="submit" className="home-join">Join room</button>
             {errorFor('room')}
           </form>
-          <details className="home-rounds">
-            <summary>Or start a specific round</summary>
-            <p>Opens a room with the guide, tools and timer set for it.</p>
-            <ul>
-              {ROUND_LIST.map((round) => (
-                <li key={round.id}>
-                  <button onClick={() => enterRoom(roundPath(generateRoomId(), round))}>
-                    <strong>{round.label}</strong>
-                    <span>{round.about}</span>
-                    <span>{round.minutes} min</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
+        </section>
+
+        <section>
+          <h2>Pick a round</h2>
+          <p className="home-hint">Each card opens a room with the guide, tools and timer for that round.</p>
+          <RoundCards onStart={(round) => enterRoom(roundPath(generateRoomId(), round))} />
         </section>
 
         <section>

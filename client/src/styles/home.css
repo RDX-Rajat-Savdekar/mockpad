@@ -39,6 +39,7 @@ body:has(.home) {
   margin: 0 auto;
   padding: var(--space-5) var(--space-3);
 }
+.home-main > section { min-width: 0; }
 .home-main h2 {
   margin-bottom: var(--space-3);
   font-size: var(--text-md);
@@ -107,27 +108,7 @@ body:has(.home) {
 .home-error { grid-column: 2 / -1; color: var(--error); }
 
 /* ── Rounds ── */
-.home-rounds { margin-top: var(--space-3); }
-.home-rounds summary { width: fit-content; color: var(--select-text); cursor: pointer; }
-.home-rounds p { margin-top: var(--space-2); color: var(--text-muted); }
-.home-rounds ul { margin-top: var(--space-2); list-style: none; border-top: 1px solid var(--border-subtle); }
-.home-rounds button {
-  display: grid;
-  grid-template-columns: 160px 1fr auto;
-  gap: 0 var(--space-2);
-  width: 100%;
-  padding: 9px var(--space-2);
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.home-rounds button:hover { background: var(--surface-raised); }
-.home-rounds button:focus-visible { outline-offset: -2px; }
-.home-rounds strong { color: var(--text-strong); font-weight: normal; }
+.home-hint { color: var(--text-muted); }
 
 /* ── Videos ── */
 .videos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4) var(--space-3); list-style: none; }
@@ -244,9 +225,6 @@ body:has(.home) {
   .home-row button { height: 44px; }
   /* iOS zooms the page when a focused field is smaller than 16px. */
   .home-row input { font-size: 16px; }
-  .home-rounds button { grid-template-columns: 1fr auto; padding: var(--space-2) 0; }
-  .home-rounds button span:first-of-type { grid-row: 2; grid-column: 1 / -1; }
-  .home-rounds summary { padding: var(--space-2) 0; }
   .home-bar { min-height: 48px; }
   .home-bar nav a { padding: var(--space-2) 0; }
   .videos { grid-template-columns: 1fr; gap: var(--space-3); }
