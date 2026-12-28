@@ -4,17 +4,19 @@ import { Panel, Group, Separator } from 'react-resizable-panels'
 import { INTERVIEW_TYPES, LANGUAGES } from '../data/roomOptions'
 import { useAiRoundStart } from '../hooks/useAiRoundStart'
 import { useCodeRunner } from '../hooks/useCodeRunner'
+import { useInUse } from '../hooks/useInUse'
 import { useOthersScorecards } from '../hooks/useOthersScorecards'
 import { useRoomLayout } from '../hooks/useRoomLayout'
 import { useRound } from '../hooks/useRound'
 import { useYjs } from '../hooks/useYjs'
 import { STORAGE_PROBLEMS, readText, removeKey, writeText } from '../utils/browserStore'
 import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
+import { openPopover } from '../utils/popover'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
 import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
 import { buildSession, saveSession } from '../utils/sessions'
-import { pauseTimer, resetTimer, startTimer } from '../utils/timer'
+import { pauseTimer, resetTimer, setTimerDuration, startTimer } from '../utils/timer'
 import { findProject } from '../data/aicoding/projects'
 import { recordProject } from '../components/aicoding/round'
 import { asColor, asRole, asRoles, asText, withClaim } from '../utils/sharedValues'
@@ -28,7 +30,9 @@ import ActivityBar from '../components/room/ActivityBar'
 import BottomPanel from '../components/room/BottomPanel'
 import CenterPanel from '../components/room/CenterPanel'
 import CommandPalette from '../components/room/CommandPalette'
+import PeopleMenu from '../components/room/PeopleMenu'
 import PhoneNav from '../components/room/PhoneNav'
+import RoomMenu from '../components/room/RoomMenu'
 import SidePanel from '../components/room/SidePanel'
 import StatusBar from '../components/room/StatusBar'
 import TitleBar from '../components/room/TitleBar'
@@ -43,10 +47,16 @@ const shortcut = (id) => shortcutLabel(id, IS_MAC)
 const CLIP = { overflow: 'hidden' }
 const LANGUAGE_IDS = Object.keys(LANGUAGES)
 const TYPE_IDS = Object.keys(INTERVIEW_TYPES)
-const SUMMARY_LOADING = { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgb(0 0 0 / 0.75)', color: '#fff' }
+const SUMMARY_LOADING = { position: 'fixed', inset: 0, zIndex: 7500, background: 'rgb(0 0 0 / 0.75)', color: 'var(--text-strong)' }
 
 const AREAS = { side: SIDE_PANELS, editor: CENTER_TABS, bottom: BOTTOM_PANELS }
-const areaOf = (id) => Object.keys(AREAS).find((area) => AREAS[area].some((panel) => panel.id === id)) ?? 'question'
+const areaOf = (id) => Object.keys(AREAS).find((area) => AREAS[area].some((panel) => panel.id === id))
+
+const hasText = (text) => text.length > 0
+const hasDrawing = (elements) => [...elements.values()].some((element) => element && !element.isDeleted)
+
+// Moving someone to another panel in the middle of a sentence would lose their place.
+const isWritingInSide = () => Boolean(document.activeElement?.matches('.side-panel :is(textarea, input)'))
 
 const MY_ID = getUserId()
 
@@ -65,7 +75,7 @@ export default function Room() {
   const [myRole, setMyRole] = useState('interviewee')
   const [editor, setEditor] = useState(null)
   const [peers, setPeers] = useState([])
-  const [toast, setToast] = useState(null) // { msg, key }
+  const [toast, setToast] = useState(null) // { msg, time, key }
   const toastTimer = useRef(null)
   const [showCountdown, setShowCountdown] = useState(false)
   const [showTips, setShowTips] = useState(false)
@@ -106,23 +116,32 @@ export default function Room() {
   const aiSide = aiRound && aiStart !== null
 
   const isInterviewer = myRole === 'interviewer'
-  const roomState = { round, feedback, aiRound, aiStart, aiWanted, aiSide }
+  const used = {
+    code: useInUse(yText, hasText),
+    board: useInUse(doc?.getMap('whiteboardElements') ?? null, hasDrawing),
+  }
+  // What a panel's `when` and `usual` in components/room/panels.jsx can depend on.
+  const roomState = { round, feedback, aiRound, aiStart, aiWanted, aiSide, used, role: myRole }
   const feedbackText = JSON.stringify(feedback)
   const isNew = (panel) => panel.id === 'feedback' && seenFeedback !== feedbackText // until this person opens it
-  const panels = {
-    side: panelsFor(SIDE_PANELS, myRole, roomState).map((panel) => ({ ...panel, isNew: isNew(panel) })),
-    editor: panelsFor(CENTER_TABS, myRole, roomState),
-    bottom: panelsFor(BOTTOM_PANELS, myRole, roomState),
-  }
-  const layout = useRoomLayout(roomId, round, panels, areaOf, aiSide ? 'task' : 'question')
+  const panelsIn = (list) => panelsFor(list, myRole, roomState).map((panel) => ({
+    ...panel,
+    label: (aiRound && panel.aiLabel) || panel.label,
+    usual: panel.usual?.(roomState) ?? true,
+    isNew: isNew(panel),
+  }))
+  const panels = { side: panelsIn(SIDE_PANELS), editor: panelsIn(CENTER_TABS), bottom: panelsIn(BOTTOM_PANELS) }
+  const layout = useRoomLayout(roomId, round, panels, areaOf)
   const { ownsRun } = panels.editor.find((panel) => panel.id === layout.editorTab)
-  const top = aiRound ? { id: 'question', label: 'Task', icon: 'question' } : { id: 'question', label: 'Question', icon: 'question' }
   if (joined && !openedTabs.includes(layout.editorTab)) setOpenedTabs([...openedTabs, layout.editorTab])
   if (joined && aiStart && !openedTabs.includes('ai')) setOpenedTabs([...openedTabs, 'ai'])
   // Everyone moves to the project when it starts. After a reload it is not news.
   if (joined && aiSeen !== aiStart) {
     setAiSeen(aiStart)
-    if (aiStart && aiSeen !== undefined) layout.show('ai')
+    if (aiStart && aiSeen !== undefined) {
+      layout.show('question')
+      layout.show('ai')
+    }
   }
 
   if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
@@ -291,7 +310,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
   function showToast(msg, time = 3100) {
     clearTimeout(toastTimer.current)
-    setToast({ msg, key: Date.now() })
+    setToast({ msg, time, key: Date.now() })
     toastTimer.current = setTimeout(() => setToast(null), time)
   }
 
@@ -336,7 +355,10 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     if (!joined) return // the first sync is what was there already, not news
     const { changes: { keys }, transaction: { local } } = event
     if (keys.has('output') && sharedMap.get('output') === 'Running...') layout.show('output')
-    if ((keys.has('questionId') && sharedMap.has('questionId')) || (keys.has('questionFollowUps') && !local)) layout.show('question')
+    if ((keys.has('questionId') && sharedMap.has('questionId')) || (keys.has('questionFollowUps') && !local)) {
+      if (isWritingInSide()) showToast('The question changed. It is in the side panel.', 6000)
+      else layout.show('question')
+    }
     // It gets a tab, but does not take over from what the person is doing.
     if (!local && feedback.length < sharedScorecards(sharedMap).filter((card) => card.userId !== MY_ID).length) {
       showToast('New feedback was shared. It is in the side panel.', 6000)
@@ -348,16 +370,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     sharedMap.observe(listener)
     return () => sharedMap.unobserve(listener)
   }, [sharedMap])
-
-  // Show tips modal once per room per browser session
-  useEffect(() => {
-    if (!synced) return undefined
-    const key = `mockpad-tips-${roomId}`
-    if (!sessionStorage.getItem(key)) {
-      const t = setTimeout(() => setShowTips(true), 800)
-      return () => clearTimeout(t)
-    }
-  }, [roomId, synced])
 
   function handleMount(editorInstance) {
     setEditor(editorInstance)
@@ -452,11 +464,6 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     else showToast('Saved to History in this browser. Save again to update it.', 5000)
   }
 
-  function handleDismissTips() {
-    sessionStorage.setItem(`mockpad-tips-${roomId}`, '1')
-    setShowTips(false)
-  }
-
   function replaceCode(code) {
     setConfirming(null)
     if (!yText) return
@@ -491,6 +498,12 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       'timer-start': () => startTimer(sharedMap),
       'timer-pause': () => pauseTimer(sharedMap),
       'timer-reset': () => resetTimer(sharedMap),
+      'timer-length': () => setTimerDuration(sharedMap, value === 'up' ? null : Number(value) * 60_000),
+      'timer-custom': () => {
+        openPopover('timer-menu')
+        document.getElementById('timer-custom').focus()
+      },
+      people: () => openPopover('people-menu'),
       'copy-link': handleCopyLink,
       language: () => handleLanguageChange(value),
       role: () => handleMyRoleChange(value),
@@ -500,7 +513,9 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       'save-copy': handleSaveCopy,
       voice: () => setVoiceOpen(true),
       summary: handleOpenSummary,
+      tips: () => setShowTips(true),
       help: () => setShowFeatures(true),
+      palette: () => setShowPalette(true),
       end: () => setConfirming({ action: 'end' }),
     }
     actions[id]()
@@ -508,7 +523,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
   // Capture phase, so these win over the bindings of Monaco and the whiteboard.
   const onKeyDown = useEffectEvent((event) => {
-    if (event.key === 'Escape' && showTips) handleDismissTips()
+    if (event.key === 'Escape' && showTips) setShowTips(false)
     if (event.key === 'Escape' && showFeatures) setShowFeatures(false)
     const id = matchShortcut(event, IS_MAC)
     if (!id || !joined) return
@@ -525,8 +540,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       // A dialog is open, and it comes first.
     } else if (id === 'toggle-bottom' && ownsRun) {
       // It is not on screen.
-    } else if (id === 'palette') setShowPalette(true)
-    else runCommand(id)
+    } else runCommand(id)
   })
   useEffect(() => {
     const listener = (event) => onKeyDown(event)
@@ -565,16 +579,25 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
     doc, awareness, sharedMap, yText, editor, roomId, userId: MY_ID, userName: MY_NAME, me: { id: MY_ID, name: MY_NAME },
     round, question, feedback, whiteboardApi: wbApi,
     role: myRole, isInterviewer, people: peers, interviewType, language,
-    output: shownOutput, isRunning, run: handleRun, stop: stopRun,
-    reset: () => setConfirming({ action: 'reset' }),
-    aiRound, aiSide, aiContainer, setAiContainer, onAiView: setAiView,
+    output: shownOutput, isRunning, run: handleRun, stop: stopRun, setLanguage: handleLanguageChange,
+    sideTab: layout.sideTab, aiRound, aiSide, aiContainer, setAiContainer, onAiView: setAiView,
     chooseQuestion: () => setPicking(true),
     insertCode: handleInsertCode,
     onEditorMount: handleMount,
     onWhiteboardApi: setWbApi,
-    show: layout.show,
     shortcut,
   }
+
+  const menuGroups = [
+    layout.hidden.map(({ id, label }) => [`show:${id}`, `Open ${label.toLowerCase()}`]),
+    [
+      isInterviewer && aiStart === null && !aiRound && ['start-ai', 'Start an AI coding project'],
+      layout.editorTab === 'code' && myRole !== 'viewer' && ['reset-editor', 'Clear the editor…'],
+    ],
+    [['save-copy', 'Save a copy to History'], ['summary', 'Summary and download']],
+    [['palette', 'All commands', shortcut('palette')], ['tips', 'Interview tips'], ['help', 'Help']],
+    [isInterviewer && ['end', 'End interview']],
+  ]
 
   return (
     <div className="room">
@@ -589,23 +612,17 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       <TitleBar
         sharedMap={sharedMap}
         project={aiSide ? findProject(doc.getMap('aiRound').get('current')?.projectId)?.title : undefined}
-        people={peers}
-        isInterviewer={isInterviewer}
+        people={<PeopleMenu people={peers} role={myRole} onRole={handleMyRoleChange} onSwap={handleRoleSwap} />}
+        menu={<RoomMenu groups={menuGroups} interviewType={interviewType} onType={handleTypeChange} onRun={runCommand} />}
         linkCopied={linkCopied}
         onCopyLink={handleCopyLink}
-        onEnd={() => setConfirming({ action: 'end' })}
-        onOpenPalette={() => setShowPalette(true)}
-        paletteShortcut={shortcut('palette')}
       />
-      <PhoneNav top={top} panels={ownsRun ? { ...panels, bottom: [] } : panels} active={layout.phoneView} onSelect={layout.show} />
+      <PhoneNav panels={[...layout.shownSide, ...layout.shownEditor, ...(layout.bottomShown ? panels.bottom : [])]} active={layout.phoneView} onSelect={layout.show} />
 
-      <div className="room-body" data-phone-area={areaOf(layout.phoneView)} data-owns-run={ownsRun}>
+      <div className="room-body" data-phone-area={areaOf(layout.phoneView)} data-no-bottom={!layout.bottomShown}>
         <ActivityBar
-          top={top}
-          panels={panels.side}
+          panels={layout.shownSide}
           layout={layout}
-          onSummary={handleOpenSummary}
-          onHelp={() => setShowFeatures(true)}
           shortcut={shortcut}
         />
         <Group id="workbench" disabled={layout.isPhone} onLayoutChanged={layout.onSideLayout}>
@@ -654,25 +671,18 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       <StatusBar
         status={connStatus}
         synced={synced}
-        people={peers}
-        role={myRole}
-        onRole={handleMyRoleChange}
-        onSwap={handleRoleSwap}
         round={round}
         chosen={chosen}
-        onSaveCopy={handleSaveCopy}
-        interviewType={interviewType}
-        onType={handleTypeChange}
-        language={ownsRun ? null : language}
-        onLanguage={handleLanguageChange}
+        onOpenPalette={() => setShowPalette(true)}
+        paletteShortcut={shortcut('palette')}
       />
 
-      {toast && <div key={toast.key} role="status" className="toast">{toast.msg}</div>}
+      {toast && <div key={toast.key} role="status" className="toast" style={{ '--fade-at': `${toast.time - 400}ms` }}>{toast.msg}</div>}
 
       {showPalette && (
         <CommandPalette
           commands={buildCommands({
-            panels: [{ ...top, keywords: 'problem prompt' }, ...panels.side, ...panels.editor, ...(ownsRun ? [] : panels.bottom)],
+            panels: [...panels.side, ...panels.editor, ...(ownsRun ? [] : panels.bottom)],
             role: myRole,
             language,
             interviewType,
@@ -730,7 +740,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
 
       {showTips && (
-        <TipsModal interviewType={interviewType} onDismiss={handleDismissTips} />
+        <TipsModal interviewType={interviewType} onDismiss={() => setShowTips(false)} />
       )}
 
       {showFeatures && (

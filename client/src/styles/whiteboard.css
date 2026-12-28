@@ -1,3 +1,16 @@
 /* Excalidraw's dark theme inverts what is drawn. The board already uses colours made for
    a dark canvas, so they are shown as they are. */
 :root .excalidraw.theme--dark { --theme-filter: none; }
+
+/* The room's look on Excalidraw's own controls. */
+.room .excalidraw.theme--dark {
+  --color-primary: var(--select);
+  --color-primary-darker: var(--select);
+  --color-primary-darkest: var(--select);
+  --color-primary-light: var(--row-active);
+  --color-surface-primary-container: var(--row-active);
+  --color-on-primary-container: var(--text-strong);
+  --island-bg-color: var(--surface-raised);
+  --color-surface-low: var(--surface-hover);
+  --default-bg-color: var(--surface);
+}

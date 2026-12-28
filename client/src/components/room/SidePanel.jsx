@@ -1,34 +1,27 @@
-import { Group, Panel, Separator } from 'react-resizable-panels'
-import QuestionPane from '../question/QuestionPane'
-import Tabs from '../Tabs'
+import Icon from './Icon'
 import PanelStack from './PanelStack'
 
-const CLIP = { overflow: 'hidden' }
-
-// The question is always on top, or in an AI round the project's task, assistant and notes.
-// Everything else shares the tabs below it.
+// Shows the panel chosen in the icon bar. In an AI round some of them are drawn by the
+// project, inside the element given to `setAiContainer`.
 export default function SidePanel({ panels, room, layout }) {
-  const { isPhone, sideTab, startSizes } = layout
-  const { aiRound, aiSide, setAiContainer } = room
-  const minSize = isPhone ? 0 : 100
+  const { aiSide, setAiContainer } = room
+  const active = panels.find((panel) => panel.id === layout.sideTab)
+  const own = aiSide ? panels.filter((panel) => !panel.project) : panels
 
   return (
     // Inert while folded away, so Tab does not walk through controls nobody can see.
-    <aside className="side-panel" aria-label="Side panel" inert={!isPhone && !layout.sideOpen}>
-      <Group orientation="vertical" id="side-group" disabled={isPhone} onLayoutChanged={layout.onQuestionLayout}>
-        <Panel id="question-panel" defaultSize={`${startSizes[layout.split]}%`} panelRef={layout.questionRef} minSize={minSize} style={CLIP}>
-          {aiSide
-            ? <div ref={setAiContainer} className="pane" />
-            : <QuestionPane waitsForProject={aiRound} sharedMap={room.sharedMap} isInterviewer={room.isInterviewer} onBrowse={room.chooseQuestion} />}
-        </Panel>
-        <Separator id="question-divider" className="divider-row" aria-label="Resize question" />
-        <Panel id="lower-panel" defaultSize={`${100 - startSizes[layout.split]}%`} minSize={minSize} style={CLIP}>
-          <div className="pane">
-            <Tabs label="Side panel sections" tabs={panels} active={sideTab} onSelect={layout.show} />
-            <PanelStack panels={panels} active={sideTab} room={room} onUse={layout.keep} />
-          </div>
-        </Panel>
-      </Group>
+    <aside className="side-panel pane" aria-label="Side panel" inert={!layout.isPhone && !layout.sideOpen}>
+      <div className="pane-header">
+        <h2>{active.label}</h2>
+        {active.isPrivate && <span className="private-note">Only you see this</span>}
+        <div className="grow" />
+        {active.actions?.(room)}
+        <button className="icon-button fold-side" onClick={layout.toggleSide} aria-label="Hide side panel" title={`Hide side panel (${room.shortcut('toggle-side')})`}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      {aiSide && <div ref={setAiContainer} className="pane-body" hidden={!active.project} onFocus={() => layout.keep(active.id)} />}
+      <PanelStack panels={own} active={active.id} room={room} onUse={layout.keep} role="region" />
     </aside>
   )
 }

@@ -2,18 +2,19 @@
   margin: auto;
   width: min(420px, calc(100vw - 32px));
   padding: var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
   color: var(--text);
   font: var(--text-md)/1.6 var(--font);
 }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
-.confirm-dialog h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); color: var(--text-strong); }
+.confirm-dialog h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); font-weight: 600; color: var(--text-strong); }
 .confirm-dialog p { margin: 0; }
-.confirm-dialog div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+.confirm-dialog div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); margin-top: var(--space-3); }
 .confirm-dialog button {
-  padding: 6px 12px;
+  height: 30px;
+  padding: 0 var(--space-2);
   background: none;
   border: 1px solid var(--border-control);
   border-radius: var(--radius);
@@ -23,5 +24,41 @@
 }
 .confirm-dialog button:hover { background: var(--surface-hover); }
 .confirm-dialog .confirm-danger,
-.confirm-dialog .confirm-danger:hover { background: #4a1f1f; border-color: #a04040; color: #ffb0b0; }
+.confirm-dialog .confirm-danger:hover { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 .confirm-dialog button:focus-visible { outline: 2px solid var(--select-text); outline-offset: 2px; }
+
+/* ── Help and tips ── */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  background: rgb(0 0 0 / 0.6);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  max-height: 88vh;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: var(--text-md)/1.6 var(--font);
+}
+.sheet-narrow { max-width: 460px; }
+.sheet header, .sheet footer { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; padding: var(--space-2) var(--space-3); }
+.sheet header { border-bottom: 1px solid var(--border-subtle); }
+.sheet footer { border-top: 1px solid var(--border-subtle); }
+.sheet h2 { flex: 1; color: var(--text-strong); font-size: var(--text-lg); font-weight: 600; }
+.sheet footer p { flex: 1; color: var(--text-muted); }
+.sheet dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-3); padding: var(--space-3); overflow-y: auto; }
+.sheet dt { color: var(--text-strong); font-weight: 600; }
+.sheet dd { color: var(--text-muted); }
+.sheet ul { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); overflow-y: auto; }
+.sheet li::marker { color: var(--select); }
