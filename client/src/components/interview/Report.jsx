@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { formatClock } from '../../utils/interviewClock'
+import PlainText from '../question/PlainText'
 import Card from './Card'
 import Diagram from './Diagram'
 import { Note } from './Transcript'
@@ -110,7 +111,7 @@ export default function Report({ report, onLeave }) {
           <Facts report={report} />
           {report.message && <p className="iv-quiet">{report.message}</p>}
         </header>
-        <Section title="The question"><p>{report.question}</p></Section>
+        <Section title="The question">{report.questionTitle && <h3>{report.questionTitle}</h3>}<p className="iv-asked"><PlainText text={report.question} /></p></Section>
 
         {waiting && <Section title="How it went"><p role="status" className="iv-quiet">Writing the review and drawing your interview. This takes about ten seconds.</p></Section>}
         {!waiting && !review && said && <Section title="How it went"><p className="iv-quiet">There is no written review this time. Everything else is below.</p></Section>}

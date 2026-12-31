@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Editor from '../Editor'
 
 // MockPad's own editor, with the lines the AI commented on marked.
-export default function CodePad({ start, onChange, quotes }) {
+export default function CodePad({ language = 'python', start, onChange, quotes }) {
   const editorRef = useRef(null)
   const marksRef = useRef(null)
   const wanted = quotes.join('\n')
@@ -20,7 +20,7 @@ export default function CodePad({ start, onChange, quotes }) {
   return (
     <div className="iv-editor">
       <Editor
-        language="python"
+        language={language}
         onChange={(text) => onChange(text ?? '')}
         onMount={(editor) => {
           editorRef.current = editor

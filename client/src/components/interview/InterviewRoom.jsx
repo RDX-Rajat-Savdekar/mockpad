@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../utils/interviewClock'
 import { PRESETS, presetOf } from '../../utils/interviewSettings'
 import ErrorBoundary from '../ErrorBoundary'
+import PlainText from '../question/PlainText'
 import Assistant, { HoppingBubble } from './Assistant'
 import Board from './Board'
 import Comments from './Comments'
@@ -61,7 +62,7 @@ function Work({ state, call }) {
       {round.id === 'coding'
         ? (
           <Suspense fallback={<p className="iv-quiet">Loading the editor…</p>}>
-            <CodePad start={question.starter ?? ''} quotes={quotes} onChange={(text) => call.write('pad', text)} />
+            <CodePad language={question.language} start={question.starter ?? ''} quotes={quotes} onChange={(text) => call.write('pad', text)} />
           </Suspense>
         )
         : <MarkedText label={round.pad} value={pad} quotes={quotes} onChange={(text) => call.write('pad', text)} />}
@@ -123,7 +124,10 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
 
       <main data-round={round.id}>
         <section className="iv-work" aria-label="Your work">
-          <p className="iv-question">{question.text}</p>
+          <div className="iv-question" tabIndex={0} role="region" aria-label="Question">
+            {question.id && <b>{question.title}</b>}
+            <p><PlainText text={question.text} /></p>
+          </div>
           <ErrorBoundary fallback={<p role="alert" className="iv-quiet">This part could not be loaded. The interview goes on: write in the notes on the board instead.</p>}><Work state={state} call={call} /></ErrorBoundary>
           {place === 'under' && board}
           {settings.transcript === 'captions' && (

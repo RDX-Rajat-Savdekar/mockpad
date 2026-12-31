@@ -1,13 +1,25 @@
 import { useState } from 'react'
 import ConfirmDialog from '../ConfirmDialog'
 import { INTERVIEW_ROUNDS, anyQuestion, findInterviewRound } from '../../data/interview/questions'
+import { QUESTION_TYPES } from '../../data/interviewGuides'
+import { loadQuestionFile } from '../../hooks/useQuestionFile'
+import { SPOKEN_TYPES, firstTypeOf, fromQBank } from '../../utils/interviewQuestion'
 import { deleteReport, loadReports } from '../../utils/interviewReports'
 import { formatClock } from '../../utils/interviewClock'
+import PlainText from '../question/PlainText'
+import QuestionBrowser from '../question/QuestionBrowser'
 import { CallFields, PresetPicker, ViewFields } from './SettingFields'
 
 const SURPRISE = 'surprise'
 const OWN = 'own'
+const QBANK = 'qbank'
 const formatDate = (time) => new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+// Answer notes only help the interviewer, so the interview starts without them if need be.
+function loadNotes({ id, hasGuide, hasFollowUps }) {
+  const load = (name, wanted) => (wanted ? loadQuestionFile(`${name}/${id}`).catch(() => null) : null)
+  return Promise.all([load('guide', hasGuide), load('followups', hasFollowUps)])
+}
 
 export function CodeGate({ problem, busy, onUnlock }) {
   const [code, setCode] = useState('')
@@ -60,7 +72,9 @@ function Reports({ onOpen }) {
 
 export default function Setup({ problem, busy, settings, onSettings, firstRound, onStart, onOpenReport }) {
   const [roundId, setRoundId] = useState(findInterviewRound(firstRound)?.id ?? 'coding')
-  const [pick, setPick] = useState(SURPRISE) // or a question's title, or OWN
+  const [pick, setPick] = useState(SURPRISE) // or a question's title, OWN or QBANK
+  const [found, setFound] = useState(null) // a question from QBank
+  const [browsing, setBrowsing] = useState(false)
   const [own, setOwn] = useState('')
   const round = findInterviewRound(roundId)
 
@@ -69,7 +83,25 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
     const question = pick === OWN
       ? { title: 'Your question', text: own.trim() }
       : round.questions.find((q) => q.title === pick) ?? anyQuestion(round)
-    onStart({ round, question })
+    if (pick === QBANK) start(found)
+    else onStart({ round, question })
+  }
+
+  async function start(picked) {
+    onStart(fromQBank(picked, ...await loadNotes(picked)))
+  }
+
+  function choose(picked) {
+    setFound(picked)
+    setRoundId(fromQBank(picked).round.id)
+    setPick(QBANK)
+    setBrowsing(false)
+    loadNotes(picked) // so that Start does not have to wait
+  }
+
+  function handlePick(event) {
+    if (event.target.value === QBANK && !found) setBrowsing(true)
+    else setPick(event.target.value)
   }
 
   return (
@@ -79,7 +111,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
           <legend>Round</legend>
           {INTERVIEW_ROUNDS.map(({ id, label, about }) => (
             <label key={id}>
-              <input type="radio" name="round" checked={id === roundId} onChange={() => { setRoundId(id); if (pick !== OWN) setPick(SURPRISE) }} />
+              <input type="radio" name="round" checked={id === roundId} onChange={() => { setRoundId(id); setFound(null); if (pick !== OWN) setPick(SURPRISE) }} />
               <b>{label}</b>
               <span>{about}</span>
             </label>
@@ -88,13 +120,24 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
         <div className="iv-fields">
           <label>
             Question
-            <select value={pick} onChange={(e) => setPick(e.target.value)}>
+            <select value={pick} onChange={handlePick}>
               <option value={SURPRISE}>Surprise me</option>
               {round.questions.map(({ title }) => <option key={title}>{title}</option>)}
+              <option value={QBANK}>{found ? `QBank: ${found.title}` : 'From QBank…'}</option>
               <option value={OWN}>Write my own</option>
             </select>
           </label>
+          <button type="button" onClick={() => setBrowsing(true)}>Browse QBank</button>
         </div>
+        {pick === QBANK && (
+          <section className="iv-found" aria-label="Your question from QBank">
+            <h3>{found.title}</h3>
+            <p className="iv-quiet">
+              {[QUESTION_TYPES[found.type].label, found.difficulty !== 'unknown' && found.difficulty, found.source && `written by ${found.source}`, found.hasGuide && 'the interviewer also has answer notes'].filter(Boolean).join(' · ')}
+            </p>
+            <p className="iv-question" tabIndex={0}><PlainText text={fromQBank(found).question.text} /></p>
+          </section>
+        )}
         {pick === OWN && (
           <label className="iv-own">
             Your question
@@ -111,6 +154,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
         {problem && <p role="alert" className="iv-problem">{problem}</p>}
         <p className="iv-quiet">Headphones work best. What you say, type and draw goes to Meta’s AI service. MockPad keeps none of it on its server; your report stays in this browser.</p>
       </form>
+      {browsing && <QuestionBrowser types={SPOKEN_TYPES} startType={firstTypeOf(roundId)} onChoose={choose} onClose={() => setBrowsing(false)} />}
       <Reports onOpen={onOpenReport} />
     </>
   )
