@@ -103,6 +103,13 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
     return () => removeEventListener('beforeunload', warn)
   }, [])
 
+  // The interviewer hangs up sooner while the page is behind another tab.
+  useEffect(() => {
+    const tell = () => call.away(document.hidden)
+    document.addEventListener('visibilitychange', tell)
+    return () => document.removeEventListener('visibilitychange', tell)
+  }, [call])
+
   function changeSettings(next) {
     if (next.autoDraw !== settings.autoDraw) call.setAutoDraw(next.autoDraw)
     onSettings(next)
@@ -118,6 +125,9 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
       </header>
       {state.state === 'lost' && (
         <p role="alert" className="iv-notice">The voice connection could not be brought back. What was said is still here. <button type="button" onClick={call.reconnect}>Try again</button></p>
+      )}
+      {state.state === 'resting' && (
+        <p role="status" className="iv-notice">Paused because it was quiet. The microphone is not sent and everything is still here. <button type="button" onClick={call.reconnect}>Continue</button></p>
       )}
       {state.notice && mode === 'interview' && <p role="alert" className="iv-notice">{state.notice}</p>}
       {settings.banner && asked && <p className="iv-banner"><span>Current question</span>{asked.text}</p>}

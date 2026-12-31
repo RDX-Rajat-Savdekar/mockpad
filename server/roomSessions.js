@@ -3,11 +3,14 @@
 // whether something is there.
 const GAP_MS = 10 * 60 * 1000 // a reload, or everybody back soon, is the same session
 
+// The browser writes the round, so only names known here are kept.
+const ROUNDS = new Set(['algorithms', 'debugging', 'low-level-design', 'system-design', 'behavioral', 'ai-closed', 'ai-open', 'leetcode', 'general'])
+
 const STEPS = {
   question: (shared) => shared.has('questionId'),
   code: (_shared, doc) => doc.getText('monaco').length > 0,
   ran: (shared, doc) => shared.has('output') || doc.getMap('aiRound').has('tests'),
-  board: (_shared, doc) => String(doc.getMap('whiteboard').get('elements') ?? '').length > 2,
+  board: (_shared, doc) => [...doc.getMap('whiteboardElements').values()].some((element) => !element?.isDeleted),
   scored: (shared) => [...shared.keys()].some((key) => key.startsWith('scorecard-')),
 }
 
@@ -18,7 +21,7 @@ function createRoomSessions({ record, gapMs = GAP_MS }) {
     if (!doc) return
     const shared = doc.getMap('shared')
     const round = shared.get('demoSeeded') ? 'demo' : shared.get('round') ?? shared.get('interviewType')
-    session.round = /^[a-z-]{1,30}$/.test(round) ? String(round) : '' // written by the browser, so it could be anything
+    session.round = round === 'demo' || ROUNDS.has(round) ? round : ''
     for (const [step, reached] of Object.entries(STEPS)) if (reached(shared, doc)) session.steps.add(step)
   }
 

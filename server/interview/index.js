@@ -11,12 +11,14 @@ const { createInterview } = require('./session')
 
 const INTERVIEW_PATH = '/api/interview'
 const MINUTE = 60 * 1000
-const MINUTES_PER_DAY = 90 // of connected time for everybody together, about $1.80
+const MINUTES_PER_DAY = 240 // of connected time for everybody together, about $4.80
 const MAX_MS = 45 * MINUTE
-const IDLE_MS = 8 * MINUTE // nobody is there any more, and every minute costs money
+const REST_MS = 3 * MINUTE // without a word or a key, the paid connection closes and waits for them
+const AWAY_REST_MS = MINUTE // the same when they are looking at another tab
+const IDLE_MS = 15 * MINUTE // nobody is coming back
 const TICK_MS = 15 * 1000
-const MAX_AT_ONCE = 2
-const MAX_WAITING = 20 // sockets that have not started an interview
+const MAX_AT_ONCE = 10
+const MAX_WAITING = 40 // sockets that have not started an interview
 const WAIT_MS = 10 * MINUTE
 const BACK_MS = 90 * 1000 // how long an interview waits for its person to come back
 const WRONG_CODE_DELAY_MS = 1000
@@ -81,7 +83,7 @@ function createBudget(file, limitMs) {
 // It spends money, so it stays off without both MUSE_API_KEY and an AI_ACCESS_CODE that is
 // hard to guess, and the key never leaves this process. Nothing that is said is logged or stored;
 // onFinish only hears how long an interview was and how far it got.
-function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, onFinish = () => {}, backMs = BACK_MS, idleMs = IDLE_MS, tickMs = TICK_MS }) {
+function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, onFinish = () => {}, backMs = BACK_MS, idleMs = IDLE_MS, restMs = REST_MS, awayRestMs = AWAY_REST_MS, maxAtOnce = MAX_AT_ONCE, tickMs = TICK_MS }) {
   const key = env.MUSE_API_KEY
   const off = key ? accessCodeProblem(env) : 'MUSE_API_KEY is not set'
   console.log(off ? `[interview] off: ${off}` : '[interview] on')
@@ -96,6 +98,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     const id = crypto.randomUUID()
     const startedAt = Date.now()
     let paidUntil = startedAt
+    let paidMs = 0
     let socket = ws
     let backTimer = null
     const send = (message) => socket?.readyState === 1 && socket.send(JSON.stringify(message))
@@ -117,20 +120,24 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
 
     function pay() {
       const now = Date.now()
-      if (socket) budget.spend(now - paidUntil) // no voice connection is open while nobody is there
+      if (socket && !talk.resting()) { // else no voice connection is open
+        budget.spend(now - paidUntil)
+        paidMs += now - paidUntil
+      }
       paidUntil = now
     }
     const tick = setInterval(() => {
       pay()
       if (budget.left() <= 0) end('Today’s interview minutes are used up. More are available tomorrow (UTC).')
-      else if (Date.now() - startedAt > MAX_MS) end(`The interview reached its ${MAX_MS / MINUTE} minute limit.`)
+      else if (paidMs > MAX_MS) end(`The interview reached its ${MAX_MS / MINUTE} minute limit.`)
       else if (talk.idleMs() > idleMs) end('The interview ended because nothing happened for a while.')
+      else if (talk.idleMs() > (talk.isAway() ? awayRestMs : restMs)) talk.rest()
     }, tickMs).unref()
 
     function summary() {
-      const { turns, talk: helped, pad, ms } = talk.snapshot()
+      const { turns, talk: helped, pauses, pad, ms } = talk.snapshot()
       const answers = turns.filter((t) => t.who === 'you' && t.text).length
-      const steps = Object.entries({ answered: answers > 0, talked: answers >= 5, code: pad.trim() !== cut(starter, 2000).trim(), helper: helped.length > 0 })
+      const steps = Object.entries({ answered: answers > 0, talked: answers >= 5, code: pad.trim() !== cut(starter, 2000).trim(), helper: [helped, ...pauses.map((p) => p.talk)].some((list) => list.some((t) => t.who === 'you' && t.text)) })
       return { kind: 'interview', at: startedAt, round, ms, people: 1, answers, steps: steps.filter(([, reached]) => reached).map(([step]) => step) }
     }
 
@@ -163,6 +170,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       id,
       talk,
       end,
+      pay,
       mayPress: createLimit(PRESSES),
       maySpeak: createLimit(FRAMES),
       // The socket went away without saying so.
@@ -178,6 +186,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         pay()
         const before = socket
         socket = next
+        talk.setAway(false)
         people.set(next, interview)
         unlocked.add(next) // the id is as secret as the code
         if (before) {
@@ -235,7 +244,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     if (!unlocked.has(ws)) return fail(ws, 'Enter the access code first.', 'code')
     const question = cut(message.question, 8000).trim()
     if (!Object.hasOwn(ROUNDS, message.round) || question.length < 10) return fail(ws, 'Pick a round and a question first.')
-    if (running.size >= MAX_AT_ONCE) return fail(ws, 'The interviewer is busy with other people. Try again in a few minutes.')
+    if (running.size >= maxAtOnce) return fail(ws, 'The interviewer is busy with other people. Try again in a few minutes.')
     if (budget.left() < MINUTE) return fail(ws, 'Today’s interview minutes are used up. More are available tomorrow (UTC).')
     stopWaiting(ws)
     begin(ws, { ...message, question })
@@ -265,7 +274,17 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       ws.send(JSON.stringify({ type: 'notice', text: 'That was a lot at once. Wait a few seconds, then press it again.' }))
       return
     }
+    // Doing anything brings the interviewer back.
+    if (talk.resting() && ['pad', 'notes', 'drawing', 'show', 'press'].includes(message.type)) {
+      interview.pay()
+      talk.wake()
+      if (message.type === 'press') return
+    }
     switch (message.type) {
+      case 'away':
+        interview.pay()
+        talk.setAway(message.on === true)
+        break
       case 'pad': talk.type(message.text ?? ''); break
       case 'notes': talk.write(message.text ?? ''); break
       case 'drawing': talk.draws(message.drawing); break
@@ -275,7 +294,10 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       case 'press': talk.press(message.name); break
       case 'pause': talk.pause(message.name); break
       case 'resume': talk.resume(message.again === true); break
-      case 'reconnect': talk.reconnect(); break
+      case 'reconnect':
+        interview.pay()
+        talk.reconnect()
+        break
       case 'end': interview.end(); break
     }
   }
