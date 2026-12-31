@@ -35,6 +35,8 @@
 .iv-setup details { border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
 .iv-setup summary { padding: 10px 0; cursor: pointer; }
 .iv-setup details .iv-fields { padding-bottom: var(--space-2); }
+.iv-fields > button { align-self: end; justify-self: start; height: 36px; }
+.iv-found { display: grid; gap: 4px; padding: 12px 14px; background: var(--surface-raised); border: 1px solid var(--border-control); border-radius: var(--radius); }
 .iv-gate { display: grid; gap: 8px; max-width: 460px; padding: var(--space-3); background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius); }
 .iv-gate label { color: var(--text-strong); font-weight: 600; }
 .iv-gate div { display: flex; gap: 8px; }
@@ -62,7 +64,8 @@
 .iv-banner span { display: block; color: var(--select-text); font-size: var(--text-md); }
 .iv-room > main { flex: 1; min-height: 0; display: flex; }
 .iv-work { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: var(--space-3); }
-.iv-question { max-width: 75ch; color: var(--text-strong); }
+.iv-question { flex: none; max-width: 90ch; max-height: 30vh; overflow: auto; color: var(--text-strong); overflow-wrap: anywhere; white-space: pre-wrap; }
+.iv-question b { font-weight: 600; }
 .iv .iv-pad-name { color: var(--text-muted); font-size: var(--text-md); font-weight: 400; }
 .iv-editor { flex: 1; min-height: 120px; padding: 10px 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .iv-code-mark { border-radius: 3px; background: color-mix(in srgb, var(--select) 34%, transparent); box-shadow: 0 2px 0 var(--select); }

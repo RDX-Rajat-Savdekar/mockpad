@@ -91,7 +91,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
   let waiting = 0
 
   // One interview, whichever socket its person is on.
-  function begin(ws, { round, question, starter, notes, voice, helperVoice, patience, autoDraw }) {
+  function begin(ws, { round, question, guide, starter, notes, voice, helperVoice, patience, autoDraw }) {
     const id = crypto.randomUUID()
     const startedAt = Date.now()
     let paidUntil = startedAt
@@ -102,6 +102,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       key,
       round,
       question,
+      guide: cut(guide, 5000).trim(),
       starter: cut(starter, 2000),
       startNotes: cut(notes, 2000),
       voice: VOICES.has(voice) ? voice : 'brass',
@@ -218,7 +219,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
 
   function start(ws, message) {
     if (!unlocked.has(ws)) return fail(ws, 'Enter the access code first.', 'code')
-    const question = cut(message.question, 3000).trim()
+    const question = cut(message.question, 8000).trim()
     if (!Object.hasOwn(ROUNDS, message.round) || question.length < 10) return fail(ws, 'Pick a round and a question first.')
     if (running.size >= MAX_AT_ONCE) return fail(ws, 'The interviewer is busy with other people. Try again in a few minutes.')
     if (budget.left() < MINUTE) return fail(ws, 'Today’s interview minutes are used up. More are available tomorrow (UTC).')

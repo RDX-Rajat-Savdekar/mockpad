@@ -292,3 +292,16 @@ test('something the person asked for is not thrown away when the interviewer spe
   assert.equal(asked[0].signal.aborted, false)
   t.interview.end()
 })
+
+test('answer notes reach the interviewer, the helper and the notes, but never a picture', async () => {
+  const { helper, interviewer, ROUNDS } = require('../../interview/prompts')
+  assert.match(interviewer(ROUNDS.coding, 'Q', 'use a heap'), /use a heap/)
+  assert.match(helper('Q', '', '', '', 'use a heap'), /use a heap/)
+  assert.doesNotMatch(interviewer(ROUNDS.coding, 'Q'), /answer notes/)
+  const drawn = []
+  const t = fake({ guide: 'use a heap', draw: async (o) => { drawn.push(o); return { card: null, comments: [] } } })
+  t.lines[0].on.ready()
+  t.interview.show()
+  assert.equal(JSON.stringify(drawn).includes('heap'), false)
+  t.interview.end()
+})
