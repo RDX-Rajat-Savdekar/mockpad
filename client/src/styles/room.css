@@ -115,6 +115,8 @@
   text-align: center;
 }
 .conn-banner[data-status='disconnected'] { background: var(--danger-bg); color: var(--danger-text); }
+.conn-banner a { color: inherit; }
+.banner-close { margin-left: var(--space-1); padding: 0; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 /* ── Title bar ── */
 .title-bar {

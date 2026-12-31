@@ -19,7 +19,9 @@ const LABELS = {
   problem: 'AI interviewer, needs attention',
 }
 
+// The picture is always there; a call draws its state on top of it.
 function Icon({ status }) {
+  if (status === 'idle' || status === 'problem') return null
   if (status === 'thinking' || status === 'starting') {
     return <span className="voice-dots"><i /><i /><i /></span>
   }
@@ -67,6 +69,7 @@ export default function VoiceBubble({ open, onOpenChange, room }) {
         onClick={handleClick}
         {...handlers}
       >
+        <img className="voice-face" src="/assistant-avatar.jpg" alt="" draggable={false} />
         <Icon status={status} />
       </button>
       {used && (

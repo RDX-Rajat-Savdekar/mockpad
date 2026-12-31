@@ -1,5 +1,6 @@
 function connectionWords(status, synced) {
   if (status === 'disconnected') return 'Disconnected'
+  if (status === 'too-large') return 'Not sharing'
   if (status === 'connecting') return 'Reconnecting…'
   return synced ? 'Connected' : 'Syncing…'
 }

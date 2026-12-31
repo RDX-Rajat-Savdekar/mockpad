@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Page from '../components/Page'
+import BoardPicture from '../components/rounds/BoardPicture'
 import ProjectRecord from '../components/rounds/ProjectRecord'
 import ScorecardView from '../components/rounds/ScorecardView'
 import { findRound } from '../data/rounds'
@@ -28,8 +29,8 @@ export default function History() {
     <Page title="History">
       <div className="rd rd-page">
         <p className="rd-muted">
-          Sessions are kept only in this browser, and clearing its data removes them. A copy is made when an interview
-          ends, or when you choose Save a copy to History in the room menu.
+          Sessions are kept only in this browser, and clearing its data removes them. A copy is made
+          while you work in a room and when you leave it. A room nobody uses for a day is deleted; its copy stays here.
         </p>
         {damaged.length > 0 && (
           <p role="alert" className="rd-error">
@@ -44,7 +45,7 @@ export default function History() {
         )}
 
         {sessions.length === 0 ? (
-          <p>No sessions yet. <Link to="/">Start a room</Link> and end the interview to see it here.</p>
+          <p>No sessions yet. <Link to="/">Start a room</Link>, and what you do in it appears here.</p>
         ) : (
           <>
             <Progress sessions={sessions} />
@@ -100,6 +101,9 @@ function Session({ session, onDelete }) {
           ))}
           {session.requirements.trim() && <div><h3>Requirements</h3><p className="rd-text">{session.requirements}</p></div>}
           {session.estimates.trim() && <div><h3>Estimates</h3><p className="rd-text">{session.estimates}</p></div>}
+          {session.notes.map(({ name, text }, i) => <div key={i}><h3>{name === 'You' ? 'Your notes' : `Notes from ${name}`}</h3><p className="rd-text">{text}</p></div>)}
+          {session.board.length > 0 && <div><h3>Whiteboard</h3><BoardPicture board={session.board} /></div>}
+          {session.boardLeftOut && <p className="rd-muted">The whiteboard was too large to keep.</p>}
           {session.project && <ProjectRecord project={session.project} />}
           {session.code.trim() && <div><h3>Final code</h3><pre tabIndex={0}>{session.code}</pre></div>}
           <div className="rd-row">
