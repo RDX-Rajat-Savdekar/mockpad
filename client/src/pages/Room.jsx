@@ -1,5 +1,5 @@
-import { useState, useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react'
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, lazy, Suspense } from 'react'
+import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Panel, Group, Separator } from 'react-resizable-panels'
 import { INTERVIEW_TYPES, LANGUAGES } from '../data/roomOptions'
 import { useAiRoundStart } from '../hooks/useAiRoundStart'
@@ -15,7 +15,7 @@ import { openPopover } from '../utils/popover'
 import { getUserId, getUsername, getUserColor } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
 import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
-import { buildSession, saveSession } from '../utils/sessions'
+import { buildSession, hasEarlierCopy, saveSession } from '../utils/sessions'
 import { pauseTimer, resetTimer, setTimerDuration, startTimer } from '../utils/timer'
 import { findProject } from '../data/aicoding/projects'
 import { recordProject } from '../components/aicoding/round'
@@ -44,6 +44,9 @@ const SummaryModal = lazy(() => import('../components/SummaryModal'))
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
 const shortcut = (id) => shortcutLabel(id, IS_MAC)
+const AUTOSAVE_MS = 15_000
+// The server refuses anything over 2 MB, and the page could then send nothing more.
+const MAX_PASTE = 200_000
 const CLIP = { overflow: 'hidden' }
 const LANGUAGE_IDS = Object.keys(LANGUAGES)
 const TYPE_IDS = Object.keys(INTERVIEW_TYPES)
@@ -89,6 +92,7 @@ export default function Room() {
   const [picking, setPicking] = useState(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
+  const [earlierCopy, setEarlierCopy] = useState(false) // the room was cleared since this browser was last here
 
   const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
@@ -147,7 +151,7 @@ export default function Room() {
   if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
 
   function takeCopy() {
-    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc) })
+    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc), privateNotes: readText(`mockpad-notes-${MY_ID}`) ?? '' })
   }
 
   // The room is gone from the server, but this page still holds its contents. Keep them.
@@ -161,6 +165,58 @@ export default function Room() {
     navigate('/', { replace: true, state: { notice: 'The interview has ended and its room was deleted.', savedCopy: Boolean(session) && !problem, unsaved: problem ? session : undefined } })
   }
   const leaveEndedRoom = useEffectEvent(leaveNow)
+
+  // Keeps the copy in History up to date, so leaving in any way loses nothing.
+  const autosave = useEffectEvent(() => {
+    if (leftRef.current || connStatus === 'too-large') return
+    const session = takeCopy()
+    if (session) saveSession(session)
+  })
+  useLayoutEffect(() => { // its cleanup runs while the room is still there
+    if (!joined || !doc) return undefined
+    let changed = false
+    const onUpdate = () => { changed = true }
+    const save = () => {
+      if (changed) autosave()
+      changed = false
+    }
+    doc.on('update', onUpdate)
+    const timer = setInterval(save, AUTOSAVE_MS)
+    window.addEventListener('pagehide', autosave)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('pagehide', autosave)
+      doc.off('update', onUpdate)
+      autosave()
+    }
+  }, [joined, doc])
+
+  // Kept apart from the usual copy, which a reload would replace with what the server has.
+  const saveUnsent = useEffectEvent(() => {
+    const session = doc && takeCopy()
+    if (session) saveSession({ ...session, id: `${session.id}.unsent` })
+  })
+  useEffect(() => {
+    if (connStatus === 'too-large') saveUnsent()
+  }, [connStatus])
+
+  // Capture phase, so it comes before every editor in the room.
+  const refuseHuge = useEffectEvent((event) => {
+    const length = (event.clipboardData ?? event.dataTransfer)?.getData('text/plain').length
+    if (!(length > MAX_PASTE)) return
+    event.preventDefault()
+    event.stopPropagation()
+    showToast(`That text is too long to share in a room (${length.toLocaleString()} characters). The most is ${MAX_PASTE.toLocaleString()}.`, 8000)
+  })
+  useEffect(() => {
+    const listener = (event) => refuseHuge(event)
+    window.addEventListener('paste', listener, { capture: true })
+    window.addEventListener('drop', listener, { capture: true })
+    return () => {
+      window.removeEventListener('paste', listener, { capture: true })
+      window.removeEventListener('drop', listener, { capture: true })
+    }
+  }, [])
   useEffect(() => { clearDrafts() }, [])
 
   useEffect(() => {
@@ -270,6 +326,10 @@ export default function Room() {
   // Shared defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
     if (!synced || !sharedMap || !yText) return
+    if (!sharedMap.get('openedAt')) {
+      if (hasEarlierCopy(roomId, sharedMap.doc)) setEarlierCopy(true)
+      sharedMap.set('openedAt', Date.now())
+    }
     if (!sharedMap.get('language')) {
       const lang = searchParams.get('lang') ?? 'python'
       sharedMap.set('language', lang)
@@ -306,7 +366,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
         text: `Clarify:\n- Return indices, not values\n- Each input has exactly one solution\n- Can't use same element twice\n\nBrute force: O(n²) — nested loops\nOptimal: O(n) — hash map\n\nFollow-ups:\n- What if sorted? → Two pointers\n- What if multiple solutions?`,
       })
     }
-  }, [synced, sharedMap, yText, searchParams])
+  }, [synced, sharedMap, yText, searchParams, roomId])
 
   function showToast(msg, time = 3100) {
     clearTimeout(toastTimer.current)
@@ -602,7 +662,18 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
 
   return (
     <div className="room">
-      {connStatus !== 'connected' && (
+      {connStatus === 'too-large' && (
+        <div role="alert" className="conn-banner" data-status="disconnected">
+          A change was too large to send, so nobody else gets your edits from now on. A copy is in <Link to="/history">History</Link>. Reload the page to continue.
+        </div>
+      )}
+      {earlierCopy && (
+        <div role="status" className="conn-banner">
+          This room was cleared since your last visit. Your copy is in <Link to="/history">History</Link>.{' '}
+          <button className="banner-close" onClick={() => setEarlierCopy(false)}>Dismiss</button>
+        </div>
+      )}
+      {connStatus !== 'connected' && connStatus !== 'too-large' && (
         <div className="conn-banner" data-status={connStatus}>
           {connStatus === 'disconnected'
             ? 'Disconnected. Your edits will sync when the connection is back.'
@@ -711,7 +782,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       {confirming?.action === 'end' && (
         <ConfirmDialog
           title="End this interview?"
-          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps the code or project, requirements and shared scorecards in its history. The whiteboard and notes are not kept, so open Summary first if you want them.`}
+          message={`${unshared ? 'You have not shared your scorecard, so the candidate will not get it. ' : ''}Everyone leaves and the room is deleted. Each person’s browser keeps a copy in its history.`}
           confirmLabel="End interview"
           onConfirm={handleEndRoom}
           onCancel={() => setConfirming(null)}
