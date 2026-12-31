@@ -81,7 +81,9 @@ export function useYjs(roomId, editor, username, color, userId) {
         setJoinedAt(backup.joinedAt)
       } catch { clearBackup(roomId) }
     }
-    const provider = new WebsocketProvider(WS_SERVER, roomId, doc, { WebSocketPolyfill: CustomWebSocket, params })
+    // disableBc: tabs of one browser would otherwise swap contents directly, before the
+    // server has had the chance to refuse a tab that still holds an ended room.
+    const provider = new WebsocketProvider(WS_SERVER, roomId, doc, { WebSocketPolyfill: CustomWebSocket, params, disableBc: true })
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the connection is an external resource owned by this effect
     setConn({ doc, provider })
 

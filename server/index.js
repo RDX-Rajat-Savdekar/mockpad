@@ -130,6 +130,8 @@ async function loadRoom(docName, ydoc) {
     console.error(`[persist] load failed for ${docName}:`, err.message)
   }
   telemetry.timing('room_load', performance.now() - startedAt)
+  // Someone is back, which has to count even if the server stops before they leave.
+  if (ydoc.store.clients.size) storeUsedAt(docName)
 
   ydoc.on('update', (update) => {
     roomUsedAt.set(docName, Date.now())

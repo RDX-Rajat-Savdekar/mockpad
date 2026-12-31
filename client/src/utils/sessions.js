@@ -48,10 +48,12 @@ function readNotes(sharedMap, userId, privateNotes) {
   return notes
 }
 
-// True when this browser has a copy of an earlier room under the same link.
+// True when this browser has a copy of an earlier room under the same link, and none of
+// this one. Copies from before rooms had an opening time cannot tell.
 export function hasEarlierCopy(roomId, doc) {
-  const at = openedAt(doc)
-  return keysWithPrefix(`${PREFIX}${roomId}.`).some((key) => !at || !key.includes(`.${at}`))
+  const prefix = `${PREFIX}${roomId}.`
+  const times = keysWithPrefix(prefix).map((key) => Number(key.slice(prefix.length).split('.')[1])).filter(Boolean)
+  return times.length > 0 && !times.includes(openedAt(doc))
 }
 
 // Reads the room as it is now. Null when there is nothing worth keeping. `project` is the
