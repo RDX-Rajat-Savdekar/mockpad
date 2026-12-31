@@ -26,7 +26,7 @@
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
-  transition: top 0.2s ease-out, left 0.2s ease-out, background 0.15s, color 0.15s;
+  transition: top 0.2s ease-out, left 0.2s ease-out, border-color 0.15s;
 }
 .voice-rail[data-side='left'] .voice-bubble { left: 0; }
 .voice-bubble[data-dragging] {
@@ -35,7 +35,19 @@
   cursor: grabbing;
   transition: none;
 }
-.voice-bubble:hover { background: var(--surface-hover); }
+/* Darkened during a call, so the state drawn on top stays readable. */
+.voice-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  transition: filter 0.15s;
+}
+.voice-bubble:hover .voice-face { filter: brightness(1.15); }
+.voice-bubble:not([data-status='idle'], [data-status='problem']) .voice-face { filter: brightness(0.45); }
+.voice-bubble > svg, .voice-bars, .voice-dots { position: relative; color: #fff; }
 .voice-bubble:focus-visible { outline: 2px solid var(--select-text); outline-offset: 5px; }
 
 /* The ring is the sound itself: the person's voice while listening, the interviewer's while speaking. */
@@ -48,15 +60,13 @@
   transform: scale(calc(1 + var(--level) * 0.28));
   pointer-events: none;
 }
-.voice-bubble[data-status='listening'] { border-color: var(--select); color: var(--select-text); }
+.voice-bubble[data-status='listening'] { border-color: var(--select); }
 .voice-bubble[data-status='listening']::before { border-color: var(--select); }
 .voice-bubble[data-status='speaking'] {
-  background: var(--select);
   border-color: var(--select);
-  color: var(--surface);
 }
 .voice-bubble[data-status='speaking']::before { border-color: var(--select); opacity: 0.6; }
-.voice-bubble[data-status='muted'] { color: var(--text-muted); border-style: dashed; }
+.voice-bubble[data-status='muted'] { border-style: dashed; }
 .voice-bubble[data-status='problem']::after {
   content: '!';
   position: absolute;

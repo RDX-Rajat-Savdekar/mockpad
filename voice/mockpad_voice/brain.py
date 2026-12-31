@@ -7,8 +7,6 @@ import tempfile
 
 COMMAND = [
     "claude", "-p", "--model", "haiku",
-    # Otherwise some sessions think silently for up to 2 s first; turning thinking off
-    # through the environment or settings did not stop that reliably.
     "--effort", "low",
     "--input-format", "stream-json", "--output-format", "stream-json",
     "--include-partial-messages", "--verbose",
@@ -37,6 +35,8 @@ class ClaudeBrain:
         self._folder = tempfile.TemporaryDirectory(prefix="mockpad-voice-")
         # A small environment, so a stray API key or a parent Claude session is not picked up.
         env = {k: os.environ[k] for k in ("HOME", "PATH", "USER", "LANG", "TMPDIR") if k in os.environ}
+        # Silent thinking delayed the first word by 3 to 10 s; without it, by about half a second.
+        env["MAX_THINKING_TOKENS"] = "0"
         try:
             self._process = await asyncio.create_subprocess_exec(
                 *COMMAND, "--system-prompt", system_prompt,

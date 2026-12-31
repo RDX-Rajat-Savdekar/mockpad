@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Loading from './components/Loading'
 
@@ -9,6 +9,9 @@ const Admin = lazy(() => import('./pages/Admin'))
 const Stories = lazy(() => import('./pages/Stories'))
 const History = lazy(() => import('./pages/History'))
 const Videos = lazy(() => import('./pages/Videos'))
+
+// A new page for every room, so nothing of one room is left over in the next.
+const RoomPage = () => <Room key={useParams().roomId} />
 
 export default function App() {
   return (
@@ -21,7 +24,7 @@ export default function App() {
           <Route path="/history" element={<History />} />
           <Route path="/videos" element={<Videos />} />
           {/* `/*` accepts optional trailing slash without a self-redirect loop */}
-          <Route path="/room/:roomId/*" element={<Room />} />
+          <Route path="/room/:roomId/*" element={<RoomPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

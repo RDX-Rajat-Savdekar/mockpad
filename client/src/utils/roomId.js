@@ -1,3 +1,5 @@
+import { readText, removeKey, writeText } from './browserStore.js'
+
 const ADJECTIVES = ['Swift', 'Clever', 'Calm', 'Bold', 'Bright', 'Sharp', 'Quiet', 'Brave', 'Quick', 'Wise']
 const NOUNS = ['Panda', 'Falcon', 'Otter', 'Lynx', 'Raven', 'Wolf', 'Fox', 'Bear', 'Hawk', 'Crane']
 
@@ -51,4 +53,17 @@ function hslToHex(h, s, l) {
     return Math.round(255 * color).toString(16).padStart(2, '0')
   }
   return `#${f(0)}${f(8)}${f(4)}`
+}
+
+// Where someone's own notes for one room are kept, in their browser only.
+export const notesKey = (roomId, userId) => `mockpad-notes-${roomId}-${userId}`
+
+export function readNotes(roomId, userId) {
+  const notes = readText(notesKey(roomId, userId))
+  if (notes !== null) return notes
+  // Notes used to be kept for the whole tab. They belong to the room it had open.
+  const oldKey = `mockpad-notes-${userId}`
+  const old = readText(oldKey)
+  if (old && !writeText(notesKey(roomId, userId), old)) removeKey(oldKey)
+  return old ?? ''
 }

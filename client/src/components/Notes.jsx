@@ -1,22 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
+import { writeText } from '../utils/browserStore'
 import { asNote } from '../utils/sharedValues'
-import { getUserId, getUsername } from '../utils/roomId'
+import { getUserId, getUsername, notesKey, readNotes } from '../utils/roomId'
 import RoleName from './room/RoleName'
 import '../styles/notes.css'
 
 const MY_ID = getUserId()
 
-function loadPrivateNotes() {
-  return localStorage.getItem(`mockpad-notes-${MY_ID}`) || ''
-}
-function savePrivateNotes(text) {
-  localStorage.setItem(`mockpad-notes-${MY_ID}`, text)
-}
 
 // Single tabbed panel — "You" tab is editable, one tab per other user who has shared.
 // Each tab label shows name + role.
-export function NotesPanel({ sharedMap, myRole }) {
-  const [myNotes, setMyNotes] = useState(loadPrivateNotes)
+export function NotesPanel({ roomId, sharedMap, myRole }) {
+  const [myNotes, setMyNotes] = useState(() => readNotes(roomId, MY_ID))
   const [isShared, setIsShared] = useState(false)
   const [othersNotes, setOthersNotes] = useState({}) // { [userId]: { name, role, text } }
   const [activeTab, setActiveTab] = useState(MY_ID)
@@ -72,7 +67,7 @@ export function NotesPanel({ sharedMap, myRole }) {
   function handleChange(e) {
     const text = e.target.value
     setMyNotes(text)
-    savePrivateNotes(text)
+    writeText(notesKey(roomId, MY_ID), text)
     if (isShared) {
       if (notesTimerRef.current) clearTimeout(notesTimerRef.current)
       notesTimerRef.current = setTimeout(() => {

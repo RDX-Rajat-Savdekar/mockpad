@@ -114,7 +114,7 @@ export const SIDE_PANELS = [
     id: 'notes',
     label: 'Notes',
     icon: 'notes',
-    render: (room) => <NotesPanel sharedMap={room.sharedMap} myRole={room.role} />,
+    render: (room) => <NotesPanel roomId={room.roomId} sharedMap={room.sharedMap} myRole={room.role} />,
   },
   {
     id: 'resources',

@@ -80,16 +80,15 @@ The server actively governs resources rather than letting rooms accumulate:
 
 | Control | Value | Purpose |
 |---|---|---|
-| Inactivity TTL | 5 minutes | Empty rooms are deleted |
-| Hard TTL | 90 minutes | Absolute ceiling on room lifetime |
+| Unused rooms | 24 hours | Kept on disk, then deleted. A room in use is never cut off |
 | Max rooms | 40 | Concurrent rooms held in memory |
 | Max connections / room | 8 | Per-room participant cap |
 | Max total connections | 80 | Server-wide cap |
 | LevelDB compaction | every 20s | Bounds update-log replay cost |
-| Heap watchdog | 120 MB | Triggers eager cleanup of empty rooms |
+| Heap watchdog | 120 MB | Logs and collects garbage; empty rooms are already out of memory |
 | WebSocket max payload | 2 MB | Rejects oversized whiteboard/code frames |
 
-A periodic sweep catches rooms that missed a close event, and the heap monitor force-deletes empty rooms under memory pressure. These values are tuned for a single 256 MB shared-CPU VM.
+A periodic sweep deletes rooms nobody has used for a day. A room left open and untouched for that long is ended, and each person's browser keeps its copy. These values are tuned for a single 256 MB shared-CPU VM.
 
 ---
 

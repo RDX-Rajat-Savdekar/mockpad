@@ -14,7 +14,7 @@ const { createMuse, createOpenAi } = require('./openai')
 const { buildPrompt } = require('./prompt')
 
 const PROVIDERS = { muse: createMuse, openai: createOpenAi, 'claude-cli': createClaudeCli }
-const UNLOCKED_FOR_MS = 90 * 60 * 1000 // as long as a room can live
+const UNLOCKED_FOR_MS = 90 * 60 * 1000 // longer than any round
 const MAX_UNLOCKED = 100
 const MAX_BODY_BYTES = 400 * 1024
 const MAX_READING = 10 // requests being received, so unfinished ones cannot fill the memory

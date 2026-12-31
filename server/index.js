@@ -10,15 +10,14 @@ const { createEndedRooms } = require('./endedRooms')
 const { createVoice, VOICE_PATH } = require('./voice')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
-const INACTIVITY_TTL = 5 * 60 * 1000       // empty room → delete after 5 min
-const HARD_TTL = 90 * 60 * 1000            // absolute max room lifetime (90 min)
+const KEEP_MS = Number(process.env.ROOM_KEEP_MS) || 24 * 60 * 60 * 1000 // unused room → deleted
 const COMPACT_INTERVAL = 20 * 1000         // coalesce LevelDB history while active
 const MAX_ROOMS = 40                       // concurrent rooms in memory
 const MAX_CONN_PER_ROOM = 8
 const MAX_TOTAL_CONN = 80
-const HEAP_WARN_MB = 120                   // Aggressive memory cleanup warning limit
+const HEAP_WARN_MB = 120
 const HEAP_CHECK_MS = 30 * 1000
-const SWEEP_MS = 60 * 1000
+const SWEEP_MS = Number(process.env.SWEEP_MS) || 60 * 1000
 const MAX_TELEMETRY_BYTES = 16 * 1024
 const MAX_END_ROOM_BYTES = 4 * 1024
 const REJOIN_BLOCK_MS = Number(process.env.REJOIN_BLOCK_MS) || 15 * 1000 // nobody can reopen a room this soon
@@ -31,11 +30,11 @@ const voice = createVoice({ dataDir: DATA_DIR })
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
 const roomConnections = new Map() // roomName -> Set of ws
-const inactivityTimers = new Map()
-const hardTimers = new Map()
 const compactTimers = new Map()
-const roomCreatedAt = new Map()
+const roomOpenedAt = new Map() // rooms in memory only
+const roomUsedAt = new Map() // rooms in memory only; the stored ones have it in LevelDB
 const terminatedRooms = new Set()
+const clearing = new Set() // unused rooms being deleted right now
 const endedRooms = createEndedRooms(path.join(DATA_DIR, 'ended-rooms.json'))
 
 const ai = createAi({
@@ -54,6 +53,7 @@ function scheduleCompact(docName) {
   if (compactTimers.has(docName)) return // Throttled: do not reschedule if already queued
   const timer = setTimeout(() => {
     compactTimers.delete(docName)
+    storeUsedAt(docName)
     ldb.flushDocument(docName).catch((err) => {
       telemetry.error('server', 'PersistFlushFailed', 'scheduleCompact')
       console.error(`[persist] flush failed for ${docName}:`, err.message)
@@ -62,24 +62,31 @@ function scheduleCompact(docName) {
   compactTimers.set(docName, timer)
 }
 
-// `ended` means on purpose or out of time, not just left empty: coming back to a room that
-// was only left empty may restore it.
+function storeUsedAt(roomName) {
+  return ldb.setMeta(roomName, 'usedAt', roomUsedAt.get(roomName) ?? Date.now()).catch((err) => {
+    telemetry.error('server', 'PersistMetaFailed', 'storeUsedAt')
+    console.error(`[persist] setMeta failed for ${roomName}:`, err.message)
+  })
+}
+
+// `ended` means on purpose, or left open and untouched for too long: people who were in it
+// are told so and cannot bring it back. An unused room is only cleared to save space.
 async function deleteRoom(roomName, reason, { ended = false } = {}) {
   // Only real rooms, so requests with made-up names cannot fill the list.
-  if (ended && roomCreatedAt.has(roomName)) endedRooms.add(roomName)
-  terminatedRooms.add(roomName)
-  setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
+  const real = roomOpenedAt.has(roomName) || await ldb.getMeta(roomName, 'usedAt').catch(() => undefined)
+  if (ended && real) endedRooms.add(roomName)
+  if (ended) {
+    terminatedRooms.add(roomName)
+    setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
+  }
 
-  clearTimeout(inactivityTimers.get(roomName))
-  clearTimeout(hardTimers.get(roomName))
   clearTimeout(compactTimers.get(roomName))
-  inactivityTimers.delete(roomName)
-  hardTimers.delete(roomName)
   compactTimers.delete(roomName)
-  roomCreatedAt.delete(roomName)
+  roomOpenedAt.delete(roomName)
+  roomUsedAt.delete(roomName)
   ai.forgetRoom(roomName)
 
-  // Remove from tracking first so ws 'close' handlers don't re-arm inactivity timers
+  // Remove from tracking first, so the 'close' handlers do not store the room as just used
   const conns = roomConnections.get(roomName)
   roomConnections.delete(roomName)
 
@@ -106,20 +113,11 @@ async function deleteRoom(roomName, reason, { ended = false } = {}) {
   console.log(`[cleanup] Room deleted (${reason}): ${roomName} | rooms=${docs.size} conns=${totalConnections()}`)
 }
 
-function startHardTimer(roomName) {
-  if (hardTimers.has(roomName)) return
-  if (!roomCreatedAt.has(roomName)) roomCreatedAt.set(roomName, Date.now())
-  const timer = setTimeout(() => deleteRoom(roomName, 'hard TTL', { ended: true }), HARD_TTL)
-  hardTimers.set(roomName, timer)
-}
-
+// y-websocket drops the document from memory, after writeState. It stays on disk.
 function onRoomEmpty(roomName) {
-  clearTimeout(inactivityTimers.get(roomName))
-  const timer = setTimeout(() => {
-    const conns = roomConnections.get(roomName)
-    if (!conns || conns.size === 0) deleteRoom(roomName, 'inactivity')
-  }, INACTIVITY_TTL)
-  inactivityTimers.set(roomName, timer)
+  roomConnections.delete(roomName)
+  roomOpenedAt.delete(roomName)
+  roomUsedAt.delete(roomName)
 }
 
 async function loadRoom(docName, ydoc) {
@@ -132,15 +130,17 @@ async function loadRoom(docName, ydoc) {
     console.error(`[persist] load failed for ${docName}:`, err.message)
   }
   telemetry.timing('room_load', performance.now() - startedAt)
+  // Someone is back, which has to count even if the server stops before they leave.
+  if (ydoc.store.clients.size) storeUsedAt(docName)
 
   ydoc.on('update', (update) => {
+    roomUsedAt.set(docName, Date.now())
     ldb.storeUpdate(docName, update).catch((err) => {
       telemetry.error('server', 'PersistUpdateFailed', 'loadRoom')
       console.error(`[persist] storeUpdate failed for ${docName}:`, err.message)
     })
     scheduleCompact(docName)
   })
-  startHardTimer(docName)
 }
 
 // Attaches a socket once the room's saved state is in memory, so a client's
@@ -163,9 +163,11 @@ setPersistence({
     ydoc.whenLoaded = loadRoom(docName, ydoc)
   },
   // Must return a Promise — y-websocket always calls .then()
-  writeState: async (docName) => {
+  writeState: async (docName, ydoc) => {
+    if (docs.get(docName) !== ydoc) return // deleted, so nothing may be written again
     clearTimeout(compactTimers.get(docName))
     compactTimers.delete(docName)
+    if (ydoc.store.clients.size) storeUsedAt(docName)
     try { await ldb.flushDocument(docName) } catch { /* ignore */ }
   },
 })
@@ -235,15 +237,14 @@ const server = http.createServer((req, res) => {
     for (const [name, doc] of docs.entries()) {
       const conns = roomConnections.get(name)
       const connCount = conns ? conns.size : 0
-      const createdAt = roomCreatedAt.get(name) || Date.now()
-      const ageMin = Math.round((Date.now() - createdAt) / 60000)
-      const inactiveTimer = inactivityTimers.has(name)
-      
+      const openedAt = roomOpenedAt.get(name) || Date.now()
+      const ageMin = Math.round((Date.now() - openedAt) / 60000)
+
       roomsList.push({
         roomId: name,
         connections: connCount,
         ageMinutes: ageMin,
-        isInactive: inactiveTimer,
+        isInactive: connCount === 0,
       })
     }
 
@@ -312,6 +313,11 @@ wss.on('connection', (ws, req) => {
     return
   }
 
+  if (clearing.has(roomName)) {
+    ws.close(1013, 'try again') // the client does, a moment later
+    return
+  }
+
   if (totalConnections() >= MAX_TOTAL_CONN) {
     telemetry.count('join_rejected')
     ws.close(1013, 'server at capacity')
@@ -335,10 +341,11 @@ wss.on('connection', (ws, req) => {
   if (!existing && !docs.has(roomName)) telemetry.count('room_opened')
   if (!roomConnections.has(roomName)) roomConnections.set(roomName, new Set())
   roomConnections.get(roomName).add(ws)
+  if (!roomOpenedAt.has(roomName)) roomOpenedAt.set(roomName, Date.now())
+  roomUsedAt.set(roomName, Date.now())
   telemetry.count('room_joined')
   telemetry.peak('rooms', [...roomConnections.values()].filter((conns) => conns.size > 0).length)
   telemetry.peak('connections', totalConnections())
-  clearTimeout(inactivityTimers.get(roomName))
 
   // Paused, not dropped: the client sends its first sync message immediately.
   ws.pause()
@@ -363,43 +370,46 @@ wss.on('connection', (ws, req) => {
   })
 })
 
-// Sweep: catch empty docs / expired rooms that missed a close event
+// Rooms in memory. One with people in it is never cut off while anyone changes anything.
 setInterval(() => {
-  const now = Date.now()
   for (const [name, doc] of docs.entries()) {
-    const conns = roomConnections.get(name)
-    const live = conns ? conns.size : 0
-    const created = roomCreatedAt.get(name) || now
-    if (live === 0 && doc.conns && doc.conns.size === 0) {
-      // Ensure inactivity timer is running
-      if (!inactivityTimers.has(name)) onRoomEmpty(name)
-    }
-    if (now - created >= HARD_TTL) {
-      deleteRoom(name, 'sweep hard TTL', { ended: true })
+    if (roomConnections.get(name)?.size) {
+      if (Date.now() - roomUsedAt.get(name) >= KEEP_MS) deleteRoom(name, 'left open', { ended: true })
+    } else if (doc.conns.size === 0) { // someone left before their room had loaded
+      doc.destroy()
+      docs.delete(name)
     }
   }
 }, SWEEP_MS)
 
+// Rooms on disk, including those from before a restart.
+async function clearUnusedRooms() {
+  for (const name of await ldb.getAllDocNames()) {
+    if (docs.has(name) || roomConnections.has(name)) continue
+    const usedAt = await ldb.getMeta(name, 'usedAt')
+    if (docs.has(name) || roomConnections.has(name)) continue // someone came back meanwhile
+    if (!usedAt) await storeUsedAt(name)
+    else if (Date.now() - usedAt >= KEEP_MS) {
+      clearing.add(name)
+      try { await deleteRoom(name, 'unused') } finally { clearing.delete(name) }
+    }
+  }
+}
+
+function sweepStored() {
+  clearUnusedRooms().catch((err) => {
+    telemetry.error('server', 'SweepFailed', 'clearUnusedRooms')
+    console.error('[cleanup] could not look for unused rooms:', err.message)
+  }).finally(() => setTimeout(sweepStored, SWEEP_MS * 10))
+}
+sweepStored()
+
 setInterval(() => {
   const mem = process.memoryUsage()
   const heapMb = Math.round(mem.heapUsed / 1024 / 1024)
-  const rssMb = Math.round(mem.rss / 1024 / 1024)
-  if (heapMb >= HEAP_WARN_MB) {
-    console.warn(`[mem] high heap=${heapMb}MB rss=${rssMb}MB rooms=${docs.size} conns=${totalConnections()}`)
-    // Under pressure: delete empty rooms immediately
-    for (const [name, set] of roomConnections.entries()) {
-      if (set.size === 0) deleteRoom(name, 'heap pressure')
-    }
-    for (const name of docs.keys()) {
-      const doc = docs.get(name)
-      if (doc && doc.conns && doc.conns.size === 0 && !roomConnections.get(name)?.size) {
-        deleteRoom(name, 'heap pressure orphan')
-      }
-    }
-    if (global.gc) {
-      try { global.gc() } catch { /* ignore */ }
-    }
-  }
+  if (heapMb < HEAP_WARN_MB) return
+  console.warn(`[mem] high heap=${heapMb}MB rss=${Math.round(mem.rss / 1024 / 1024)}MB rooms=${docs.size} conns=${totalConnections()}`)
+  global.gc?.()
 }, HEAP_CHECK_MS)
 
 process.on('uncaughtException', (err) => {
@@ -420,5 +430,5 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
 
 const PORT = process.env.PORT || 1234
 server.listen(PORT, () => {
-  console.log(`Yjs WebSocket server on :${PORT} | inactivity=${INACTIVITY_TTL / 60000}m hard=${HARD_TTL / 60000}m maxRooms=${MAX_ROOMS}`)
+  console.log(`Yjs WebSocket server on :${PORT} | unused rooms kept=${KEEP_MS / 3600000}h maxRooms=${MAX_ROOMS}`)
 })

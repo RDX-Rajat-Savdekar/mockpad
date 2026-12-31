@@ -16,9 +16,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 let cwd
 let server
 
-async function startServer() {
+async function startServer(env = {}) {
   server = fork(path.join(__dirname, '../index.js'), {
-    cwd, silent: true, env: { ...process.env, PORT, ADMIN_PASSKEY: 'asdf' },
+    cwd, silent: true, env: { ...process.env, PORT, ADMIN_PASSKEY: 'asdf', ...env },
   })
   for (let i = 0; i < 50; i++) {
     try { await fetch(`${BASE}/health`); return } catch { await wait(100) }
@@ -140,4 +140,39 @@ test('a restart does not let someone bring an ended room back', async () => {
 test('an oversized request to end a room is cut off', async () => {
   await assert.rejects(fetch(`${BASE}/end-room`, { method: 'POST', body: 'x'.repeat(1024 * 1024) }))
   assert.strictEqual((await fetch(`${BASE}/health`)).status, 200)
+})
+
+test('an unused room is deleted after its time, also when the server was restarted, and may be opened again', async () => {
+  await writeLikeTheApp('unused')
+  await stopServer()
+  await wait(600)
+  await startServer({ ROOM_KEEP_MS: 500, SWEEP_MS: 100 })
+  await wait(300)
+  const { doc, provider } = await join('unused') // not refused: nobody ended it
+  assert.strictEqual(doc.getText('monaco').toString(), '')
+  provider.destroy()
+  doc.destroy()
+})
+
+test('a room is not deleted while someone keeps working, and is ended when left untouched', async () => {
+  await stopServer()
+  await startServer({ ROOM_KEEP_MS: 700, SWEEP_MS: 50 })
+  const { doc, provider } = await join('busy')
+  let closedWith = null
+  provider.ws.addEventListener('close', ({ code }) => { closedWith = code; provider.shouldConnect = false })
+  for (let i = 0; i < 10; i++) {
+    doc.getText('monaco').insert(0, 'x')
+    await wait(150)
+  }
+  assert.strictEqual(closedWith, null)
+  await wait(1200)
+  assert.strictEqual(closedWith, 4000)
+  provider.destroy()
+  doc.destroy()
+})
+
+test('rooms nobody is in leave memory but not the disk', async () => {
+  await writeLikeTheApp('stored')
+  assert.strictEqual((await (await fetch(`${BASE}/health`)).json()).rooms, 0)
+  await assertRestored('stored')
 })
