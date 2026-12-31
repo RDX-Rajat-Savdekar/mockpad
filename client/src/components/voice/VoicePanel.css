@@ -36,6 +36,7 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
+.voice-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .voice-name { font-weight: 600; color: var(--text-strong); }
 .voice-status { flex: 1; color: var(--text-muted); }
 .voice-status[data-status='listening'], .voice-status[data-status='speaking'] { color: var(--select-text); }

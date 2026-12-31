@@ -135,6 +135,7 @@ export default function VoicePanel({ open, onClose, onStatus, bubbleRef, room })
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <header>
+        <img className="voice-avatar" src="/assistant-avatar.jpg" alt="" />
         <span className="voice-name">Interviewer</span>
         <span role="status" className="voice-status" data-status={status}>
           {phase === 'live' ? LIVE_TITLES[status] : TITLES[phase]}
