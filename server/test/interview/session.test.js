@@ -300,7 +300,7 @@ test('answer notes reach the interviewer, the helper and the review, but nothing
   t.lines[0].on.ready()
   t.say('How would you start?')
   t.answer('a1', 'I would count each word in a map and then sort the words by their count.')
-  t.say('What does that cost?')
+  t.say('What happens in your sort when two words have the same count?')
   t.interview.show()
   await wait(5)
   await t.interview.review()
