@@ -132,8 +132,12 @@ test('ending a room tells everyone in it that it ended', async () => {
 })
 
 test('long after a room ended, only people who were in it are refused', async () => {
-  await join('ended-old')
+  // Still in it: an empty room that everyone has left is not remembered.
+  const ws = new WebSocket(`ws://localhost:${TEST_PORT}/ended-old`)
+  const closed = new Promise((resolve) => ws.on('close', resolve))
+  await new Promise((resolve) => ws.on('open', resolve))
   await endRoom('ended-old')
+  await closed
   await new Promise((resolve) => setTimeout(resolve, SHORT_BLOCK_MS + 200))
   assert.strictEqual(await join('ended-old', '?joinedMsAgo=60000'), 4000)
   assert.strictEqual(await join('ended-old'), 'open')
