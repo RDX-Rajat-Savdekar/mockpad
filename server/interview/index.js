@@ -4,6 +4,7 @@ const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const { accessCodeProblem } = require('../accessCode')
+const ORIGINS = require('../origins')
 const { reviewInterview } = require('./board')
 const { ROUNDS } = require('./prompts')
 const { createInterview } = require('./session')
@@ -22,7 +23,6 @@ const WRONG_CODE_DELAY_MS = 1000
 const MAX_MESSAGE_BYTES = 64 * 1024
 const FRAME_BYTES = 1024 // 32 ms of 16 kHz, 16-bit audio
 
-const ORIGINS = ['https://mockpad-kappa.vercel.app']
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 // What a person may do at once, and then again each second.
 const PRESSES = { burst: 8, perSecond: 0.5 } // each may open a connection or ask for a reply
@@ -79,8 +79,9 @@ function createBudget(file, limitMs) {
 }
 
 // It spends money, so it stays off without both MUSE_API_KEY and an AI_ACCESS_CODE that is
-// hard to guess, and the key never leaves this process. Nothing that is said is logged or stored.
-function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, backMs = BACK_MS, idleMs = IDLE_MS, tickMs = TICK_MS }) {
+// hard to guess, and the key never leaves this process. Nothing that is said is logged or stored;
+// onFinish only hears how long an interview was and how far it got.
+function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, onFinish = () => {}, backMs = BACK_MS, idleMs = IDLE_MS, tickMs = TICK_MS }) {
   const key = env.MUSE_API_KEY
   const off = key ? accessCodeProblem(env) : 'MUSE_API_KEY is not set'
   console.log(off ? `[interview] off: ${off}` : '[interview] on')
@@ -126,12 +127,21 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       else if (talk.idleMs() > idleMs) end('The interview ended because nothing happened for a while.')
     }, tickMs).unref()
 
+    function summary() {
+      const { turns, talk: helped, pad, ms } = talk.snapshot()
+      const answers = turns.filter((t) => t.who === 'you' && t.text).length
+      const steps = Object.entries({ answered: answers > 0, talked: answers >= 5, code: pad.trim() !== cut(starter, 2000).trim(), helper: helped.length > 0 })
+      return { kind: 'interview', at: startedAt, round, ms, people: 1, answers, steps: steps.filter(([, reached]) => reached).map(([step]) => step) }
+    }
+
     function end(message = '') {
       if (!running.delete(id)) return
       pay()
       clearInterval(tick)
       clearTimeout(backTimer)
       talk.end()
+      const record = summary()
+      onFinish(record)
       send({ type: 'ended', message })
       const last = socket
       if (!last) return
@@ -141,6 +151,10 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         .catch((error) => {
           console.error('[interview] no review:', error.name)
           return { review: null, pictures: null }
+        })
+        .then((result) => {
+          if (result.review) record.steps.push('report')
+          return result
         })
         .then((result) => last.readyState === 1 && last.send(JSON.stringify({ type: 'review', ...result })))
     }
@@ -294,7 +308,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     ws.send(JSON.stringify({ type: 'status', state: 'ready' }))
   }
 
-  return { connect, live: () => running.size }
+  return { connect, live: () => running.size, endAll: () => { for (const interview of [...running.values()]) interview.end('The server is being updated. Start again in a minute.') } }
 }
 
 module.exports = { createInterviews, INTERVIEW_PATH }
