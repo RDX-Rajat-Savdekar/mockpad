@@ -5,6 +5,7 @@ import QBankLinks from '../components/QBankLinks'
 import RoomPreview from '../components/RoomPreview'
 import RoundCards from '../components/RoundCards'
 import VideoList from '../components/VideoList'
+import { INTERVIEW_ROUNDS } from '../data/interview/questions'
 import { roundPath } from '../data/rounds/list'
 import { VIDEOS } from '../data/videos'
 import { generateRoomId, setUsername, getUsername } from '../utils/roomId'
@@ -117,6 +118,14 @@ export default function Home() {
             <button type="submit" className="home-join">Join room</button>
             {errorFor('room')}
           </form>
+        </section>
+
+        <section>
+          <h2>Practise alone, with the AI interviewer</h2>
+          <p className="home-hint">Talk out loud while it reads what you type and draw. Needs an access code.</p>
+          <nav aria-label="AI interview" className="home-solo">
+            {INTERVIEW_ROUNDS.map(({ id, label }) => <Link key={id} to={`/interview?round=${id}`}>{label}</Link>)}
+          </nav>
         </section>
 
         <section>

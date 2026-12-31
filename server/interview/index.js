@@ -1,0 +1,285 @@
+// The spoken AI interview of the /interview page: one socket for each person, whose
+// interview goes on when that socket is lost for a moment. See session.js for the talk itself.
+const crypto = require('crypto')
+const fs = require('fs')
+const path = require('path')
+const { accessCodeProblem } = require('../accessCode')
+const { reviewInterview } = require('./board')
+const { ROUNDS } = require('./prompts')
+const { createInterview } = require('./session')
+
+const INTERVIEW_PATH = '/api/interview'
+const MINUTE = 60 * 1000
+const MINUTES_PER_DAY = 90 // of connected time for everybody together, about $1.80
+const MAX_MS = 45 * MINUTE
+const IDLE_MS = 8 * MINUTE // nobody is there any more, and every minute costs money
+const TICK_MS = 15 * 1000
+const MAX_AT_ONCE = 2
+const MAX_WAITING = 20 // sockets that have not started an interview
+const WAIT_MS = 10 * MINUTE
+const BACK_MS = 90 * 1000 // how long an interview waits for its person to come back
+const WRONG_CODE_DELAY_MS = 1000
+const MAX_MESSAGE_BYTES = 64 * 1024
+const FRAME_BYTES = 1024 // 32 ms of 16 kHz, 16-bit audio
+
+const ORIGINS = ['https://mockpad-kappa.vercel.app']
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
+// What a person may do at once, and then again each second.
+const PRESSES = { burst: 8, perSecond: 0.5 } // each may open a connection or ask for a reply
+const FRAMES = { burst: 100, perSecond: 40 } // speech is 31 frames a second
+const VOICES = new Set(['brass', 'pen', 'album', 'cymbal', 'blanket', 'poppy', 'garden', 'marina'])
+const PATIENCE = [400, 600, 1000]
+
+const digest = (value) => crypto.createHash('sha256').update(String(value)).digest()
+const cut = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '')
+
+function createLimit({ burst, perSecond }) {
+  let left = burst
+  let at = Date.now()
+  return () => {
+    const now = Date.now()
+    left = Math.min(burst, left + ((now - at) / 1000) * perSecond)
+    at = now
+    if (left < 1) return false
+    left -= 1
+    return true
+  }
+}
+
+// Kept on disk, because a restart must not hand out a fresh day of paid minutes.
+function createBudget(file, limitMs) {
+  const today = () => new Date().toISOString().slice(0, 10)
+  function read() {
+    try {
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+      return saved.day === today() ? saved.ms : 0
+    } catch (error) {
+      if (error.code === 'ENOENT') return 0
+      throw error
+    }
+  }
+  return {
+    left: () => limitMs - read(),
+    spend(ms) {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, JSON.stringify({ day: today(), ms: read() + ms }))
+    },
+  }
+}
+
+// It spends money, so it stays off without both MUSE_API_KEY and an AI_ACCESS_CODE that is
+// hard to guess, and the key never leaves this process. Nothing that is said is logged or stored.
+function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, backMs = BACK_MS, idleMs = IDLE_MS, tickMs = TICK_MS }) {
+  const key = env.MUSE_API_KEY
+  const off = key ? accessCodeProblem(env) : 'MUSE_API_KEY is not set'
+  console.log(off ? `[interview] off: ${off}` : '[interview] on')
+  const minutes = Number(env.INTERVIEW_MINUTES_PER_DAY) > 0 ? Number(env.INTERVIEW_MINUTES_PER_DAY) : MINUTES_PER_DAY
+  const budget = createBudget(path.join(dataDir, 'interview-usage.json'), minutes * MINUTE)
+  const allowed = (origin) => ORIGINS.includes(origin) || (env.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin ?? ''))
+  const running = new Map() // id -> interview
+  let waiting = 0
+
+  // One interview, whichever socket its person is on.
+  function begin(ws, { round, question, starter, notes, voice, helperVoice, patience, autoDraw }) {
+    const id = crypto.randomUUID()
+    const startedAt = Date.now()
+    let paidUntil = startedAt
+    let socket = ws
+    let backTimer = null
+    const send = (message) => socket?.readyState === 1 && socket.send(JSON.stringify(message))
+    const talk = createInterview({
+      key,
+      round,
+      question,
+      starter: cut(starter, 2000),
+      startNotes: cut(notes, 2000),
+      voice: VOICES.has(voice) ? voice : 'brass',
+      helperVoice: VOICES.has(helperVoice) ? helperVoice : 'blanket',
+      patience: PATIENCE.includes(patience) ? patience : 600,
+      autoDraw: autoDraw !== false,
+      send,
+      review,
+      ...(open && { open }),
+    })
+
+    function pay() {
+      const now = Date.now()
+      if (socket) budget.spend(now - paidUntil) // no voice connection is open while nobody is there
+      paidUntil = now
+    }
+    const tick = setInterval(() => {
+      pay()
+      if (budget.left() <= 0) end('Today’s interview minutes are used up. More are available tomorrow (UTC).')
+      else if (Date.now() - startedAt > MAX_MS) end(`The interview reached its ${MAX_MS / MINUTE} minute limit.`)
+      else if (talk.idleMs() > idleMs) end('The interview ended because nothing happened for a while.')
+    }, tickMs).unref()
+
+    function end(message = '') {
+      if (!running.delete(id)) return
+      pay()
+      clearInterval(tick)
+      clearTimeout(backTimer)
+      talk.end()
+      send({ type: 'ended', message })
+      const last = socket
+      if (!last) return
+      waitOn(last)
+      if (!talk.snapshot().turns.some((t) => t.who === 'you' && t.text)) return
+      talk.review()
+        .catch((error) => {
+          console.error('[interview] no review:', error.name)
+          return { review: null, pictures: null }
+        })
+        .then((result) => last.readyState === 1 && last.send(JSON.stringify({ type: 'review', ...result })))
+    }
+
+    const interview = {
+      id,
+      talk,
+      end,
+      mayPress: createLimit(PRESSES),
+      maySpeak: createLimit(FRAMES),
+      // The socket went away without saying so.
+      lose(from) {
+        if (socket !== from) return
+        pay()
+        socket = null
+        talk.park()
+        backTimer = setTimeout(() => end(), backMs).unref()
+      },
+      join(next) {
+        clearTimeout(backTimer)
+        pay()
+        const before = socket
+        socket = next
+        people.set(next, interview)
+        if (before) {
+          people.delete(before)
+          before.close()
+          talk.park()
+        }
+        send({ type: 'started', id })
+        talk.reconnect()
+      },
+    }
+    running.set(id, interview)
+    people.set(ws, interview)
+    send({ type: 'started', id })
+    return interview
+  }
+
+  const people = new Map() // socket -> interview
+  const waits = new Map() // socket -> timer
+
+  // Sockets without an interview are closed after a while.
+  function waitOn(ws) {
+    people.delete(ws)
+    if (ws.readyState !== 1 || waits.has(ws)) return
+    waiting += 1
+    waits.set(ws, setTimeout(() => ws.close(), WAIT_MS).unref())
+  }
+  function stopWaiting(ws) {
+    if (!waits.has(ws)) return
+    clearTimeout(waits.get(ws))
+    waits.delete(ws)
+    waiting -= 1
+  }
+
+  const fail = (ws, message, reason) => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'error', message, reason }))
+
+  const unlocked = new WeakSet() // sockets that gave the right code
+  const checking = new WeakSet()
+  async function unlock(ws, code) {
+    if (checking.has(ws)) return
+    if (crypto.timingSafeEqual(digest(code), digest(env.AI_ACCESS_CODE))) {
+      unlocked.add(ws)
+      ws.send(JSON.stringify({ type: 'unlocked' }))
+      return
+    }
+    checking.add(ws)
+    await new Promise((resolve) => setTimeout(resolve, WRONG_CODE_DELAY_MS))
+    checking.delete(ws)
+    fail(ws, 'That access code is not right. Check it and try again.', 'code')
+  }
+
+  function start(ws, message) {
+    if (!unlocked.has(ws)) return fail(ws, 'Enter the access code first.', 'code')
+    const question = cut(message.question, 3000).trim()
+    if (!Object.hasOwn(ROUNDS, message.round) || question.length < 10) return fail(ws, 'Pick a round and a question first.')
+    if (running.size >= MAX_AT_ONCE) return fail(ws, 'The interviewer is busy with other people. Try again in a few minutes.')
+    if (budget.left() < MINUTE) return fail(ws, 'Today’s interview minutes are used up. More are available tomorrow (UTC).')
+    stopWaiting(ws)
+    begin(ws, { ...message, question })
+  }
+
+  function receive(ws, data, isBinary) {
+    const interview = people.get(ws)
+    if (isBinary) {
+      if (interview && data.length === FRAME_BYTES && interview.maySpeak()) interview.talk.hear(data)
+      return
+    }
+    const message = JSON.parse(data)
+    if (!interview) {
+      if (message.type === 'unlock') unlock(ws, message.code)
+      else if (message.type === 'start') start(ws, message)
+      else if (message.type === 'back') {
+        const known = running.get(message.id)
+        if (known?.mayPress()) {
+          stopWaiting(ws)
+          known.join(ws)
+        } else ws.send(JSON.stringify({ type: 'gone' }))
+      }
+      return
+    }
+    const { talk } = interview
+    if (['show', 'press', 'pause', 'resume', 'reconnect'].includes(message.type) && !interview.mayPress()) {
+      ws.send(JSON.stringify({ type: 'notice', text: 'That was a lot at once. Wait a few seconds, then press it again.' }))
+      return
+    }
+    switch (message.type) {
+      case 'pad': talk.type(message.text ?? ''); break
+      case 'notes': talk.write(message.text ?? ''); break
+      case 'drawing': talk.draws(message.drawing); break
+      case 'dismiss': talk.dismiss(message.text); break
+      case 'auto': talk.setAutoDraw(message.on === true); break
+      case 'show': talk.show(cut(message.text, 400).trim()); break
+      case 'press': talk.press(message.name); break
+      case 'pause': talk.pause(message.name); break
+      case 'resume': talk.resume(message.again === true); break
+      case 'reconnect': talk.reconnect(); break
+      case 'end': interview.end(); break
+    }
+  }
+
+  function connect(ws, req) {
+    if (!allowed(req.headers.origin)) {
+      ws.close(1008, 'origin not allowed')
+      return
+    }
+    if (off || waiting >= MAX_WAITING) {
+      ws.send(JSON.stringify({ type: 'status', state: 'unavailable' }))
+      ws.close()
+      return
+    }
+    ws.on('message', (data, isBinary) => {
+      try {
+        if (data.length > MAX_MESSAGE_BYTES) throw new Error('too large')
+        receive(ws, data, isBinary)
+      } catch {
+        ws.close(1003, 'bad message')
+      }
+    })
+    ws.on('error', () => {})
+    ws.on('close', () => {
+      stopWaiting(ws)
+      people.get(ws)?.lose(ws)
+      people.delete(ws)
+    })
+    waitOn(ws)
+    ws.send(JSON.stringify({ type: 'status', state: 'ready' }))
+  }
+
+  return { connect, live: () => running.size }
+}
+
+module.exports = { createInterviews, INTERVIEW_PATH }

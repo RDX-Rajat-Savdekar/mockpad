@@ -7,6 +7,7 @@ const Y = require('yjs')
 const { createTelemetry } = require('./telemetry')
 const { createAi } = require('./ai')
 const { createEndedRooms } = require('./endedRooms')
+const { createInterviews, INTERVIEW_PATH } = require('./interview')
 const { createVoice, VOICE_PATH } = require('./voice')
 
 // ── Tunables (aligned for 256MB Fly.io VM limit) ────────────────────────────
@@ -26,6 +27,7 @@ const ldb = new LeveldbPersistence('./storage')
 const DATA_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
 const telemetry = createTelemetry(DATA_DIR)
 const voice = createVoice({ dataDir: DATA_DIR })
+const interviews = createInterviews({ dataDir: DATA_DIR })
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -202,6 +204,7 @@ const server = http.createServer((req, res) => {
       ok: true,
       rooms: docs.size,
       connections: totalConnections(),
+      interviews: interviews.live(),
       heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
       rssMb: Math.round(mem.rss / 1024 / 1024),
       uptimeSec: Math.round(process.uptime()),
@@ -294,6 +297,10 @@ wss.on('connection', (ws, req) => {
   // Cannot be a room: the slash in a room name arrives as %2F.
   if (req.url === VOICE_PATH) {
     voice.connect(ws, req)
+    return
+  }
+  if (req.url === INTERVIEW_PATH) {
+    interviews.connect(ws, req)
     return
   }
 

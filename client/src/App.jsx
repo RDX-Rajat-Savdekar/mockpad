@@ -8,6 +8,7 @@ const Room = lazy(() => import('./pages/Room'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Stories = lazy(() => import('./pages/Stories'))
 const History = lazy(() => import('./pages/History'))
+const Interview = lazy(() => import('./pages/Interview'))
 const Videos = lazy(() => import('./pages/Videos'))
 
 // A new page for every room, so nothing of one room is left over in the next.
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/stories" element={<Stories />} />
           <Route path="/history" element={<History />} />
+          <Route path="/interview" element={<Interview />} />
           <Route path="/videos" element={<Videos />} />
           {/* `/*` accepts optional trailing slash without a self-redirect loop */}
           <Route path="/room/:roomId/*" element={<RoomPage />} />

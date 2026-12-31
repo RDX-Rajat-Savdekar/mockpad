@@ -51,3 +51,8 @@ Python (Pyodide) and JavaScript run in the browser; Java and C++ go to the publi
 
 ### Panel Layout
 `Room.jsx` uses `react-resizable-panels` for the horizontal split (code/whiteboard left, output+notes right). The vertical split between Output and Notes is a custom `useVerticalResize` hook using raw mouse events (not the library).
+
+### AI interview
+`/interview` is a spoken practice interview for one person. The page (`client/src/components/interview/`, state in `call.js`) talks to `/api/interview` on the server (`server/interview/`), which holds the voice call with Muse, the board, the notes and the review. Nothing of it is stored on the server.
+- Needs `MUSE_API_KEY` and `AI_ACCESS_CODE`, the same as AI coding. `INTERVIEW_MINUTES_PER_DAY` limits the cost (90 when not set). Without them the page says the interviewer cannot be reached.
+- The AI never writes Mermaid text: it returns boxes and arrows, and `mermaidText.js` writes and escapes the rest. Pages it writes itself (`Demo.jsx`) run in a sandboxed frame without network access.
