@@ -8,7 +8,7 @@ SAMPLE_RATE = 16_000
 FRAME = 512  # samples (32 ms), the size the speech detector was trained on
 
 START_FRAMES = 8  # about 250 ms of voice, so a cough or a key press does not interrupt
-# About 450 ms of quiet. It can be this short because a reply takes over a second more to
+# About 450 ms of quiet. It can be this short because a reply still takes a moment to
 # prepare, and carrying on in that time drops it before anything is heard.
 END_FRAMES = 14
 PRE_ROLL = 16  # frames kept from before the start, so the first syllable survives
