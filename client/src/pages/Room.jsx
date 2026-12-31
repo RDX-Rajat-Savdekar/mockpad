@@ -12,7 +12,7 @@ import { useYjs } from '../hooks/useYjs'
 import { STORAGE_PROBLEMS, readText, removeKey, writeText } from '../utils/browserStore'
 import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
 import { openPopover } from '../utils/popover'
-import { getUserId, getUsername, getUserColor } from '../utils/roomId'
+import { getUserId, getUsername, getUserColor, notesKey } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
 import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
 import { buildSession, hasEarlierCopy, saveSession } from '../utils/sessions'
@@ -47,6 +47,7 @@ const shortcut = (id) => shortcutLabel(id, IS_MAC)
 const AUTOSAVE_MS = 15_000
 // The server refuses anything over 2 MB, and the page could then send nothing more.
 const MAX_PASTE = 200_000
+const MAX_PASTED_SHAPES = 1_000_000 // characters; shapes are wordy
 const CLIP = { overflow: 'hidden' }
 const LANGUAGE_IDS = Object.keys(LANGUAGES)
 const TYPE_IDS = Object.keys(INTERVIEW_TYPES)
@@ -151,7 +152,7 @@ export default function Room() {
   if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
 
   function takeCopy() {
-    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc), privateNotes: readText(`mockpad-notes-${MY_ID}`) ?? '' })
+    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc), privateNotes: readText(notesKey(roomId, MY_ID)) ?? '' })
   }
 
   // The room is gone from the server, but this page still holds its contents. Keep them.
@@ -167,10 +168,16 @@ export default function Room() {
   const leaveEndedRoom = useEffectEvent(leaveNow)
 
   // Keeps the copy in History up to date, so leaving in any way loses nothing.
+  // Edits that were never sent get their own copy, because a reload replaces the usual one
+  // with what the server has.
+  const saveProblemRef = useRef(null)
   const autosave = useEffectEvent(() => {
-    if (leftRef.current || connStatus === 'too-large') return
+    if (leftRef.current || !doc) return
     const session = takeCopy()
-    if (session) saveSession(session)
+    if (!session) return
+    const problem = saveSession(connStatus === 'too-large' ? { ...session, id: `${session.id}.unsent` } : session)
+    if (problem && problem !== saveProblemRef.current) showToast(`No copy could be saved in History. ${STORAGE_PROBLEMS[problem]}`, 8000)
+    saveProblemRef.current = problem
   })
   useLayoutEffect(() => { // its cleanup runs while the room is still there
     if (!joined || !doc) return undefined
@@ -191,19 +198,15 @@ export default function Room() {
     }
   }, [joined, doc])
 
-  // Kept apart from the usual copy, which a reload would replace with what the server has.
-  const saveUnsent = useEffectEvent(() => {
-    const session = doc && takeCopy()
-    if (session) saveSession({ ...session, id: `${session.id}.unsent` })
-  })
   useEffect(() => {
-    if (connStatus === 'too-large') saveUnsent()
+    if (connStatus === 'too-large') autosave()
   }, [connStatus])
 
   // Capture phase, so it comes before every editor in the room.
   const refuseHuge = useEffectEvent((event) => {
-    const length = (event.clipboardData ?? event.dataTransfer)?.getData('text/plain').length
-    if (!(length > MAX_PASTE)) return
+    const text = (event.clipboardData ?? event.dataTransfer)?.getData('text/plain') ?? ''
+    const length = text.length
+    if (length <= (text.startsWith('{"type":"excalidraw') ? MAX_PASTED_SHAPES : MAX_PASTE)) return
     event.preventDefault()
     event.stopPropagation()
     showToast(`That text is too long to share in a room (${length.toLocaleString()} characters). The most is ${MAX_PASTE.toLocaleString()}.`, 8000)
@@ -326,10 +329,8 @@ export default function Room() {
   // Shared defaults after Yjs sync. The observer above copies them into state.
   useEffect(() => {
     if (!synced || !sharedMap || !yText) return
-    if (!sharedMap.get('openedAt')) {
-      if (hasEarlierCopy(roomId, sharedMap.doc)) setEarlierCopy(true)
-      sharedMap.set('openedAt', Date.now())
-    }
+    if (!sharedMap.get('openedAt')) sharedMap.set('openedAt', Date.now())
+    if (hasEarlierCopy(roomId, sharedMap.doc)) setEarlierCopy(true)
     if (!sharedMap.get('language')) {
       const lang = searchParams.get('lang') ?? 'python'
       sharedMap.set('language', lang)

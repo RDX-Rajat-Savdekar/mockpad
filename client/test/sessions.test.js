@@ -206,4 +206,5 @@ test('a room opened again under the same link does not replace the earlier copy'
   after.doc.getText('monaco').insert(0, 'new')
   saveSession(buildSession(after))
   assert.deepEqual(loadSessions().sessions.map(({ code }) => code).sort(), ['new', 'old'])
+  assert.equal(hasEarlierCopy('r12', after.doc), false) // seen already
 })

@@ -26,7 +26,7 @@ body {
 
 @keyframes slideDown {
   from { max-height: 0; opacity: 0; }
-  to   { max-height: 48px; opacity: 1; }
+  to   { max-height: 160px; opacity: 1; }
 }
 
 .toast {

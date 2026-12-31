@@ -52,3 +52,6 @@ function hslToHex(h, s, l) {
   }
   return `#${f(0)}${f(8)}${f(4)}`
 }
+
+// Where someone's own notes for one room are kept, in their browser only.
+export const notesKey = (roomId, userId) => `mockpad-notes-${roomId}-${userId}`
