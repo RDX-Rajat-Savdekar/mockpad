@@ -3,8 +3,12 @@ import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { MonacoBinding } from 'y-monaco'
 import { WS_SERVER } from '../utils/server'
+import { clearBackup, readBackup, writeBackup } from '../utils/roomBackup'
 import { asColor, asText } from '../utils/sharedValues'
 import { trackCount, trackTiming } from '../utils/telemetry'
+import { throttle } from '../utils/whiteboardSync'
+
+const BACKUP_EVERY_MS = 1000
 
 class CustomWebSocket extends WebSocket {
   constructor(url, protocols) {
@@ -13,6 +17,7 @@ class CustomWebSocket extends WebSocket {
       if (e.code === 4000) {
         window.dispatchEvent(new CustomEvent('mockpad-room-terminated'))
       }
+      if (e.code === 1009) window.dispatchEvent(new CustomEvent('mockpad-change-too-large'))
     })
   }
 }
@@ -60,37 +65,62 @@ export function useYjs(roomId, editor, username, color, userId) {
     const startedAt = performance.now()
     let firstSync = true
     const doc = new Y.Doc()
-    const provider = new WebsocketProvider(WS_SERVER, roomId, doc, {
-      WebSocketPolyfill: CustomWebSocket
-    })
+    // Lets the server refuse a page that was in this room before it was ended, such as one
+    // brought back with the Back button, which would restore the deleted contents.
+    // A length of time, because the two clocks can differ.
+    const params = {}
+    let joinedAt = null
+    function setJoinedAt(at) {
+      joinedAt = at
+      Object.defineProperty(params, 'joinedMsAgo', { enumerable: true, get: () => String(Date.now() - at) })
+    }
+    const backup = readBackup(roomId)
+    if (backup) {
+      try {
+        Y.applyUpdate(doc, backup.update)
+        setJoinedAt(backup.joinedAt)
+      } catch { clearBackup(roomId) }
+    }
+    const provider = new WebsocketProvider(WS_SERVER, roomId, doc, { WebSocketPolyfill: CustomWebSocket, params })
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the connection is an external resource owned by this effect
     setConn({ doc, provider })
 
-    let terminated = false
+    let stopped = false // for good: the room was ended, or refused what this page sent
+    const saveBackup = () => {
+      if (joinedAt && !stopped) writeBackup(roomId, doc, joinedAt)
+    }
+    const backUpSoon = throttle(saveBackup, BACKUP_EVERY_MS)
     const onTerminated = () => {
-      terminated = true
+      stopped = true
       unsent = false
+      clearBackup(roomId)
       provider.shouldConnect = false
       try { provider.disconnect() } catch { /* ignore */ }
     }
     window.addEventListener('mockpad-room-terminated', onTerminated)
 
+    // Trying again would send the same change and be refused again, for ever.
+    const onTooLarge = () => {
+      stopped = true
+      clearBackup(roomId)
+      provider.shouldConnect = false
+      setStatus('too-large')
+    }
+    window.addEventListener('mockpad-change-too-large', onTooLarge)
+
     // Edits made without a connection live only in this page until it reconnects.
     let unsent = false
     const onUpdate = (_update, origin) => {
       if (origin !== provider && !provider.wsconnected) unsent = true
+      backUpSoon()
     }
     doc.on('update', onUpdate)
 
-    const onStatus = ({ status: next }) => setStatus(next)
+    const onStatus = ({ status: next }) => { if (!stopped) setStatus(next) }
     const onSync = (isSynced) => {
       if (isSynced && firstSync) {
         firstSync = false
-        // Lets the server refuse a page that was in this room before it was ended, such as
-        // one brought back with the Back button, which would restore the deleted contents.
-        // A length of time, because the two clocks can differ.
-        const joinedAt = Date.now()
-        Object.defineProperty(provider.params, 'joinedMsAgo', { enumerable: true, get: () => String(Date.now() - joinedAt) })
+        if (!joinedAt) setJoinedAt(Date.now())
         trackTiming('room_sync', performance.now() - startedAt)
       }
       setSynced(!!isSynced)
@@ -112,22 +142,36 @@ export function useYjs(roomId, editor, username, color, userId) {
 
     // Not on beforeunload: that also fires for links that leave the page open.
     const onPageHide = () => {
+      saveBackup()
       provider.shouldConnect = false
       try { provider.disconnect() } catch { /* ignore */ }
     }
     // The browser can bring this same page back when someone presses Back.
     const onPageShow = ({ persisted }) => {
-      if (persisted && !terminated) provider.connect()
+      if (persisted && !stopped) provider.connect()
     }
     const onBeforeUnload = (event) => {
       if (unsent) event.preventDefault() // the browser asks before leaving
     }
+    // Otherwise it takes about 30 seconds of silence to notice.
+    const onOffline = () => {
+      if (!stopped) provider.disconnect()
+    }
+    const onOnline = () => {
+      if (!stopped) provider.connect()
+    }
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('beforeunload', onBeforeUnload)
 
     return () => {
       clearTimeout(stuckTimer)
+      backUpSoon.flush()
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('mockpad-change-too-large', onTooLarge)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('beforeunload', onBeforeUnload)

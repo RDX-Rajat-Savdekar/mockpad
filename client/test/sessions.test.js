@@ -5,7 +5,7 @@ import { fakeStorage } from './helpers.js'
 import { findRound } from '../src/data/rounds/index.js'
 import { cleanScorecard, clearDrafts, getDraft, setDraft, SHARED_PREFIX } from '../src/utils/scorecard.js'
 import {
-  buildSession, deleteSession, exportSessions, formatDuration, loadSessions, progressByRound, saveSession, sessionMarkdown,
+  buildSession, deleteSession, exportSessions, formatDuration, hasEarlierCopy, loadSessions, progressByRound, saveSession, sessionMarkdown,
 } from '../src/utils/sessions.js'
 
 const round = findRound('behavioral')
@@ -167,4 +167,43 @@ test('a shared text holding something other than text is still readable', () => 
   text.insert(0, 'ab')
   text.insertEmbed(1, { image: 'x' })
   assert.equal(buildSession(at).requirements, 'ab')
+})
+
+const shape = (id, more) => ({ id, type: 'rectangle', x: 0, y: 0, width: 5, height: 5, angle: 0, version: 1, versionNonce: 1, groupIds: [], index: id, ...more })
+
+test('keeps the drawing and the notes, without deleted or broken shapes', () => {
+  const at = room('r10', { 'sharedNotes-ann': { name: 'Ann', role: 'interviewer', text: 'Ask about scale' }, 'sharedNotes-bob': { name: 'Bob', text: 'mine' } })
+  const board = at.doc.getMap('whiteboardElements')
+  board.set('b', shape('b'))
+  board.set('a', shape('a'))
+  board.set('gone', shape('gone', { isDeleted: true }))
+  board.set('bad', { id: 'bad' })
+  const session = buildSession({ ...at, privateNotes: 'Remember caching' })
+  assert.deepEqual(session.board.map(({ id }) => id), ['a', 'b'])
+  assert.deepEqual(session.notes, [{ name: 'You', text: 'Remember caching' }, { name: 'Ann', text: 'Ask about scale' }])
+  assert.match(sessionMarkdown(session), /Notes from Ann/)
+  saveSession(session)
+  assert.equal(loadSessions().sessions[0].board.length, 2)
+})
+
+test('a drawing too large to keep is left out, and the rest is saved', () => {
+  const at = room('r11')
+  at.doc.getText('monaco').insert(0, 'x = 1')
+  at.doc.getMap('whiteboardElements').set('a', shape('a', { link: 'x'.repeat(500_000) }))
+  const session = buildSession(at)
+  assert.equal(session.code, 'x = 1')
+  assert.deepEqual([session.board.length, session.boardLeftOut], [0, true])
+})
+
+test('a room opened again under the same link does not replace the earlier copy', () => {
+  const before = room('r12', { openedAt: 1000 })
+  before.doc.getText('monaco').insert(0, 'old')
+  saveSession(buildSession(before))
+  const after = room('r12', { openedAt: 2000 })
+  assert.equal(hasEarlierCopy('r12', after.doc), true)
+  assert.equal(hasEarlierCopy('r12', before.doc), false)
+  assert.equal(hasEarlierCopy('r1', after.doc), false)
+  after.doc.getText('monaco').insert(0, 'new')
+  saveSession(buildSession(after))
+  assert.deepEqual(loadSessions().sessions.map(({ code }) => code).sort(), ['new', 'old'])
 })

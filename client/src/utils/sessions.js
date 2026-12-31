@@ -3,7 +3,8 @@ import { SCORE_WORDS } from '../data/rounds/scorecards.js'
 import { keysWithPrefix, readJson, removeKey, writeJson } from './browserStore.js'
 import { cleanText, isObject } from './clean.js'
 import { cleanProject, fenced, projectMarkdown } from './projectRecord.js'
-import { asText } from './sharedValues.js'
+import { asNote, asText } from './sharedValues.js'
+import { isDrawable } from './whiteboardSync.js'
 import { cleanScorecard, getDraft, hasContent, sameScorecard, sharedScorecards } from './scorecard.js'
 
 // One storage entry per person and room, so saving twice updates it and one damaged entry
@@ -11,6 +12,7 @@ import { cleanScorecard, getDraft, hasContent, sameScorecard, sharedScorecards }
 const PREFIX = 'mockpad-session-'
 const MAX_CODE = 200_000
 const MAX_NOTES = 20_000
+const MAX_BOARD = 400_000 // characters of JSON; browsers give a site about 5 million in all
 // Fewer than this and a trend would be guesswork.
 export const MIN_FOR_PROGRESS = 3
 
@@ -22,9 +24,39 @@ export function elapsedMs(sharedMap) {
   return elapsed + (running ? Math.max(0, Date.now() - startedAt) : 0)
 }
 
+// A room can be opened again under the same link after it was cleared. This tells the two
+// apart, so the new one never takes the place of the old one's copy.
+const openedAt = (doc) => {
+  const at = doc.getMap('shared').get('openedAt')
+  return Number.isFinite(at) ? at : null
+}
+
+function readBoard(doc) {
+  const board = []
+  doc.getMap('whiteboardElements').forEach((element, id) => {
+    if (isDrawable(element, id) && !element.isDeleted) board.push(element)
+  })
+  return board.sort((a, b) => (a.index < b.index ? -1 : 1))
+}
+
+function readNotes(sharedMap, userId, privateNotes) {
+  const notes = privateNotes.trim() ? [{ name: 'You', text: privateNotes }] : []
+  sharedMap.forEach((value, key) => {
+    const note = key.startsWith('sharedNotes-') && key !== `sharedNotes-${userId}` && asNote(value)
+    if (note && note.text.trim()) notes.push({ name: note.name, text: note.text })
+  })
+  return notes
+}
+
+// True when this browser has a copy of an earlier room under the same link.
+export function hasEarlierCopy(roomId, doc) {
+  const at = openedAt(doc)
+  return keysWithPrefix(`${PREFIX}${roomId}.`).some((key) => !at || !key.includes(`.${at}`))
+}
+
 // Reads the room as it is now. Null when there is nothing worth keeping. `project` is the
 // record of an AI coding round, if there was one.
-export function buildSession({ doc, roomId, userId, role, round, question, project = null }) {
+export function buildSession({ doc, roomId, userId, role, round, question, project = null, privateNotes = '' }) {
   const sharedMap = doc.getMap('shared')
   const shared = sharedScorecards(sharedMap)
   const scorecards = shared.map(({ userId: author, about, ...card }) => ({
@@ -44,7 +76,7 @@ export function buildSession({ doc, roomId, userId, role, round, question, proje
 
   const session = {
     // Two people can share one browser, in two tabs, and each has their own copy.
-    id: `${roomId}.${userId.slice(0, 8)}`,
+    id: [roomId, userId.slice(0, 8), openedAt(doc)].filter(Boolean).join('.'),
     savedAt: Date.now(),
     round: round.id,
     role,
@@ -55,9 +87,11 @@ export function buildSession({ doc, roomId, userId, role, round, question, proje
     requirements: doc.getText('requirements').toString(),
     estimates: doc.getText('estimates').toString(),
     project,
+    notes: readNotes(sharedMap, userId, privateNotes),
+    board: readBoard(doc),
     scorecards,
   }
-  const empty = !question && !project && !scorecards.length && !session.code.trim() && !session.requirements.trim() && !session.estimates.trim()
+  const empty = !question && !project && !scorecards.length && !session.code.trim() && !session.requirements.trim() && !session.estimates.trim() && !session.board.length && !session.notes.length
   return empty ? null : cleanSession(session)
 }
 
@@ -76,6 +110,9 @@ function cleanSession(value) {
     requirements: cleanText(value.requirements, MAX_NOTES),
     estimates: cleanText(value.estimates, MAX_NOTES),
     project: cleanProject(value.project),
+    notes: (Array.isArray(value.notes) ? value.notes : []).filter(isObject).slice(0, 20)
+      .map((note) => ({ name: cleanText(note.name, 60), text: cleanText(note.text, MAX_NOTES) })),
+    ...cleanBoard(value),
     scorecards: (Array.isArray(value.scorecards) ? value.scorecards : []).flatMap((card) => {
       const clean = cleanScorecard(card)
       if (!clean) return []
@@ -85,8 +122,17 @@ function cleanSession(value) {
   }
 }
 
+function cleanBoard({ board, boardLeftOut }) {
+  const elements = (Array.isArray(board) ? board : []).filter((element) => isDrawable(element, element?.id))
+  const tooBig = JSON.stringify(elements).length > MAX_BOARD
+  return { board: tooBig ? [] : elements, boardLeftOut: tooBig || boardLeftOut === true }
+}
+
+// The drawing is the largest part, so it goes first when there is no room for everything.
 export function saveSession(session) {
-  return writeJson(PREFIX + session.id, session)
+  const problem = writeJson(PREFIX + session.id, session)
+  if (problem !== 'full' || !session.board.length) return problem
+  return writeJson(PREFIX + session.id, { ...session, board: [], boardLeftOut: true })
 }
 
 export function deleteSession(id) {
@@ -161,6 +207,7 @@ export function sessionMarkdown(session) {
   }
   if (session.requirements) lines.push('', '## Requirements', '', session.requirements)
   if (session.estimates) lines.push('', '## Estimates', '', session.estimates)
+  for (const { name, text } of session.notes) lines.push('', `## Notes from ${name === 'You' ? 'you' : name}`, '', text)
   if (session.project) lines.push('', projectMarkdown(session.project))
   if (session.code.trim()) lines.push('', '## Code', '', fenced(session.code, session.language))
   return `${lines.join('\n')}\n`
