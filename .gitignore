@@ -4,4 +4,6 @@ dist/
 .env.local
 .DS_Store
 server/storage/
+media/raw/
 server/telemetry-data/
+.claude/

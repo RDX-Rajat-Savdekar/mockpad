@@ -10,5 +10,19 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <!-- Cloudflare Web Analytics. Loaded only on the public host so local dev is not counted. -->
+    <script>
+      if (location.hostname === "mockpad-kappa.vercel.app") {
+        const beacon = document.createElement("script");
+        beacon.type = "module";
+        beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+        beacon.setAttribute(
+          "data-cf-beacon",
+          '{"token": "94c7ecc271ab4fb8a7f07103041278c9"}',
+        );
+        document.body.appendChild(beacon);
+      }
+    </script>
+    <!-- End Cloudflare Web Analytics -->
   </body>
 </html>
