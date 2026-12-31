@@ -181,7 +181,7 @@
 .iv-help-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
 .iv-help-body > section { display: flex; flex-direction: column; min-height: 0; }
 .iv-help-body > section:last-child { border-left: 1px solid var(--border-subtle); }
-.iv-help-body h3 { padding: 12px var(--space-3) 0; }
+.iv-help-body > section > h3 { padding: 12px var(--space-3) 0; }
 .iv-help-body details { flex: none; border-bottom: 1px solid var(--border-subtle); }
 .iv-help-body summary { padding: 10px var(--space-3); color: var(--text-muted); font-size: var(--text-md); cursor: pointer; }
 .iv-help-body details .iv-turns { max-height: 220px; }
