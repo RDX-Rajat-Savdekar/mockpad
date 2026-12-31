@@ -11,20 +11,7 @@ const STATES = {
   lost: 'Not connected',
 }
 
-function Ear() {
-  return (
-    <svg className="iv-ear" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true">
-      <g className="iv-ear-lobe">
-        <path d="M7 14a8.5 8.5 0 0 1 17 0c0 5.4-4.6 6.3-5.6 10.200-.7 2.900-2.300 5.300-5.300 5.300-2.600 0-4.600-1.900-4.600-4.400" />
-        <path d="M11.500 14.200a4.200 4.200 0 0 1 8.300-.5c.3 3-2.600 3.400-3.300 5.700-.5 1.500-1.700 2.100-2.900 1.500" />
-      </g>
-      <path className="iv-ear-wave" d="M27 10.500a6 6 0 0 1 0 7" />
-      <path className="iv-ear-wave" d="M30.500 8a11 11 0 0 1 0 12" />
-    </svg>
-  )
-}
-
-// The assistant's picture: dots and a jump while it thinks, an ear while it listens.
+// The assistant's picture: dots and a jump while it thinks, ripples that follow the voice while it listens.
 // `--level` and `--hear` come from the page, straight from the sound.
 export default function Assistant({ state, muted }) {
   const listening = ['listening', 'hearing'].includes(state)
@@ -33,7 +20,7 @@ export default function Assistant({ state, muted }) {
       <span className="iv-face">
         <img src="/assistant-avatar.jpg" alt="" />
         {state === 'thinking' && <span className="iv-dots" aria-hidden="true"><i /><i /><i /></span>}
-        {listening && !muted && <Ear />}
+        {listening && !muted && <span className="iv-waves" aria-hidden="true"><i /><i /><i /></span>}
       </span>
       <span role="status">{muted && listening ? 'You are muted' : STATES[state]}</span>
     </div>
