@@ -51,7 +51,7 @@ function createTelemetry(dir) {
 
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
-    state = { days: saved.days ?? {}, errors: saved.errors ?? [], sessions: saved.sessions ?? [] }
+    state = { days: saved.days ?? {}, errors: saved.errors ?? [], sessions: Array.isArray(saved.sessions) ? saved.sessions.filter((s) => Number.isFinite(s?.at) && Array.isArray(s.steps)) : [] }
   } catch (err) {
     if (err.code !== 'ENOENT') {
       console.error('[telemetry] could not read saved data, keeping a copy:', err.message)

@@ -3,6 +3,7 @@ import { keysWithPrefix, readJson, readText, writeJson, writeText } from './brow
 // MockPad's first address was mockpad-kappa.vercel.app. Links to it still work: it sends
 // people to the same page here, along with what this browser had saved, which no other
 // address can read. The data travels after the # so it never reaches a server.
+// A link that already carries such data was made by somebody else, so that part is dropped.
 export const OLD_ORIGIN = 'https://mockpad-kappa.vercel.app'
 export const NEW_ORIGIN = 'https://mockpad.rajatsavdekar.dev'
 const MARK = '#moved='
@@ -35,7 +36,7 @@ export async function whereTo({ pathname, search, hash }, probe = fetch) {
     const there = await probe(`${NEW_ORIGIN}/moved.json`, { signal: AbortSignal.timeout(PROBE_MS), cache: 'no-store' })
     if (!there.ok || (await there.json()).app !== 'mockpad') return null
     const entries = savedHere()
-    const next = `${NEW_ORIGIN}${pathname}${search}${entries.length ? MARK + await pack(entries) : hash}`
+    const next = `${NEW_ORIGIN}${pathname}${search}${entries.length ? MARK + await pack(entries) : hash.startsWith(MARK) ? '' : hash}`
     return next.length > MAX_LINK ? null : next
   } catch {
     return null

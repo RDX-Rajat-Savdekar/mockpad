@@ -12,6 +12,7 @@ test('an old room link leads to the same room, with what was saved', async () =>
   const old = fakeStorage()
   const at = { pathname: '/room/abc', search: '?type=leetcode', hash: '#x' }
   assert.equal(await whereTo(at, answers), `${NEW_ORIGIN}/room/abc?type=leetcode#x`)
+  assert.equal(await whereTo({ ...at, hash: '#moved=planted' }, answers), `${NEW_ORIGIN}/room/abc?type=leetcode`)
   old.set('mockpad-session-1', '{"title":"Été 👋"}')
   old.set('mockpad-stories', '[{"id":"a"},{"id":"b"}]')
   old.set('someone-else', 'x')

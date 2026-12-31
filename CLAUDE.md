@@ -54,7 +54,7 @@ Python (Pyodide) and JavaScript run in the browser; Java and C++ go to the publi
 
 ### AI interview
 `/interview` is a spoken practice interview for one person. The page (`client/src/components/interview/`, state in `call.js`) talks to `/api/interview` on the server (`server/interview/`), which holds the voice call with Muse, the board, the notes and the review. Nothing of it is stored on the server.
-- Needs `MUSE_API_KEY` and `AI_ACCESS_CODE`, the same as AI coding. `INTERVIEW_MINUTES_PER_DAY` limits the cost (90 when not set). Without them the page says the interviewer cannot be reached.
+- Needs `MUSE_API_KEY` and `AI_ACCESS_CODE`, the same as AI coding. `INTERVIEW_MINUTES_PER_DAY` limits the cost (240 when not set). After 3 quiet minutes, or 1 behind another tab, the paid voice connection closes (`rest` in `session.js`) until the person does something. Without them the page says the interviewer cannot be reached.
 - The AI never writes Mermaid text: it returns boxes and arrows, and `mermaidText.js` writes and escapes the rest. Pages it writes itself (`Demo.jsx`) run in a sandboxed frame without network access.
 
 ### Addresses and usage numbers

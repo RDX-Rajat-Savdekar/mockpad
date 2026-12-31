@@ -74,6 +74,7 @@ const TELL = {
   resume: 'The candidate paused for a moment and is back. In one short sentence, pick up exactly where you were by asking your last question again. Do not mention the pause or ask about it.',
   retry: 'The candidate wants to answer your last question again, and their earlier answer has been taken back. Say something like "Sure, take another go", then ask that question again. Do not react to any answer.',
   reconnect: 'The connection dropped for a moment and is back. Say so in a few words, then repeat your last question.',
+  awake: 'The candidate was away for a while and is back. Welcome them in a few words, then repeat your last question.',
   about: 'The candidate pointed at the last BOARD card and did not understand it. Say in plain words what it shows and what you are asking, without giving the answer.',
   hint: 'The candidate asked for a hint. Ask one question that points at the problem, without giving the answer.',
   repeat: 'Say your last question again, a little more simply.',
