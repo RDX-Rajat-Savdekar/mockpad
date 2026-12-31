@@ -5,6 +5,9 @@ const PLAIN = /[\p{L}\p{N} .,!?'’()/+=%$€£:-]/u
 // Everything else becomes a character code, which Mermaid shows as the character.
 const safe = (text) => Array.from(text.replace(/\s+/g, ' ').trim(), (c) => (PLAIN.test(c) ? c : `#${c.codePointAt(0)};`)).join('')
 
+// At the start of a line, "1. " and "- " would make a list, which Mermaid leaves out.
+const line = (text) => safe(text).replace(/^(\d+)([.)])|^([-+])/, (_, number = '', dot, dash) => `${number}#${(dot ?? dash).codePointAt(0)};`)
+
 function wrap(text, width) {
   const lines = ['']
   for (const word of text.replace(/\s+/g, ' ').trim().split(' ')) {
@@ -31,7 +34,7 @@ function flowText({ layout, nodes, edges }, { wide }) {
   const width = layout === 'story' ? 40 : 22
   const lines = [`flowchart ${wide ? 'LR' : 'TB'}`]
   for (const { id, label, detail, shape, mark } of nodes) {
-    const text = [...wrap(label, width).map((line) => `**${safe(line)}**`), ...(detail ? wrap(detail, width).map(safe) : [])].join('\n')
+    const text = [...wrap(label, width).map((part) => `**${safe(part)}**`), ...(detail ? wrap(detail, width).map(line) : [])].join('\n')
     const look = [mark && 'now', shape === 'unknown' && 'unknown'].filter(Boolean)
     lines.push(`${ids.get(id)}${(SHAPES[shape] ?? SHAPES.step)(`\`${text}\``)}`)
     if (look.length) lines.push(`class ${ids.get(id)} ${look.join(',')}`)

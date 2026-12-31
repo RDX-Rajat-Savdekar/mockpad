@@ -57,3 +57,10 @@ test('every question can be asked', () => {
     assert.equal(new Set(round.questions.map((q) => q.title)).size, round.questions.length)
   }
 })
+
+test('a line that begins like a list is still shown', () => {
+  const at = (detail) => mermaidText({ layout: 'flow', nodes: [node('a', { detail }), node('b')], edges: [] }).split('\n')[2]
+  assert.equal(at('1. count'), '1#46; count`")')
+  assert.equal(at('- count'), '#45; count`")')
+  assert.equal(at('count 1.5'), 'count 1.5`")')
+})

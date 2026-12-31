@@ -82,6 +82,11 @@ export function createInterviewCall() {
       else if (inRoom()) lost()
       else if (state.screen === 'report') settleReview(null, null)
       else if (state.screen === 'checking') set({ screen: 'unavailable' })
+      else if (state.busy) {
+        timers.unlocked = null
+        releaseAudio()
+        set({ busy: false, problem: 'The interviewer cannot be reached right now. Check your connection, then try again.' })
+      }
       // Before an interview, a new connection is made when it is needed.
     }
   }
@@ -117,7 +122,7 @@ export function createInterviewCall() {
           keepCode('')
         }
         releaseAudio()
-        set({ screen: message.reason === 'code' ? 'locked' : 'setup', problem: message.message, busy: false })
+        set({ screen: ['code', 'wait'].includes(message.reason) ? 'locked' : 'setup', problem: message.message, busy: false })
         break
       case 'started':
         interviewId = message.id

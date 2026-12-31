@@ -7,19 +7,28 @@ const COLOURS = {
 }
 
 // Nothing may be loaded or sent from inside, so the page can only show what it was given.
-const page = (html, look) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+const POLICY = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">`
+
+const page = (html, look) => `<!doctype html><html lang="en"><head>${POLICY}
 <style>:root{${COLOURS[look]}}*{box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}body{margin:0;padding:12px;background:var(--back);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 button,input,select{font:inherit}button{padding:5px 12px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--text);cursor:pointer}input[type=range]{accent-color:var(--accent)}svg{max-width:100%}</style>
 <script>addEventListener('load',()=>new ResizeObserver(()=>parent.postMessage({height:document.documentElement.scrollHeight},'*')).observe(document.body))</script>
 </head><body>${html}</body></html>`
+
+// A page can still send itself to another address, and only the page around it can forbid
+// that. So there is one more page in between, whose policy allows no address at all.
+const wrapped = (html, look, title) => `<!doctype html><html lang="en"><head>${POLICY}
+<style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
+<script>addEventListener('message',({source,data})=>{if(source===frames[0])parent.postMessage({height:Number(data?.height)},'*')})</script>
+</head><body><iframe sandbox="allow-scripts" title="${escaped(title)}" srcdoc="${escaped(page(html, look))}"></iframe></body></html>`
+const escaped = (text) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 
 // A small working page the AI wrote. The sandbox gives it an origin of its own: it cannot
 // reach MockPad, its storage or the person's session, open windows, or send forms.
 export default function Demo({ html, title, look }) {
   const ref = useRef(null)
   const [height, setHeight] = useState(220)
-  const source = useMemo(() => page(html, look), [html, look])
+  const source = useMemo(() => wrapped(html, look, title), [html, look, title])
 
   useEffect(() => {
     function receive({ source: from, data }) {

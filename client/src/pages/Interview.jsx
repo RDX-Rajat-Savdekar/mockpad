@@ -19,7 +19,14 @@ export default function Interview() {
 
   useEffect(() => {
     call.open()
-    return call.dispose
+    // Reloading or closing the page ends the interview too, and keeps its report.
+    addEventListener('pagehide', call.dispose)
+    addEventListener('pageshow', call.open)
+    return () => {
+      removeEventListener('pagehide', call.dispose)
+      removeEventListener('pageshow', call.open)
+      call.dispose()
+    }
   }, [call])
 
   function changeSettings(next) {
