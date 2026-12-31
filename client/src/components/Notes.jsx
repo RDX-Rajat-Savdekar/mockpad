@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-import { readText, writeText } from '../utils/browserStore'
+import { writeText } from '../utils/browserStore'
 import { asNote } from '../utils/sharedValues'
-import { getUserId, getUsername, notesKey } from '../utils/roomId'
+import { getUserId, getUsername, notesKey, readNotes } from '../utils/roomId'
 import RoleName from './room/RoleName'
 import '../styles/notes.css'
 
@@ -11,7 +11,7 @@ const MY_ID = getUserId()
 // Single tabbed panel — "You" tab is editable, one tab per other user who has shared.
 // Each tab label shows name + role.
 export function NotesPanel({ roomId, sharedMap, myRole }) {
-  const [myNotes, setMyNotes] = useState(() => readText(notesKey(roomId, MY_ID)) ?? '')
+  const [myNotes, setMyNotes] = useState(() => readNotes(roomId, MY_ID))
   const [isShared, setIsShared] = useState(false)
   const [othersNotes, setOthersNotes] = useState({}) // { [userId]: { name, role, text } }
   const [activeTab, setActiveTab] = useState(MY_ID)

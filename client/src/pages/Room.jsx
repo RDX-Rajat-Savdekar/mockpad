@@ -12,7 +12,7 @@ import { useYjs } from '../hooks/useYjs'
 import { STORAGE_PROBLEMS, readText, removeKey, writeText } from '../utils/browserStore'
 import { buildCommands, matchShortcut, shortcutLabel } from '../utils/commands'
 import { openPopover } from '../utils/popover'
-import { getUserId, getUsername, getUserColor, notesKey } from '../utils/roomId'
+import { getUserId, getUsername, getUserColor, readNotes } from '../utils/roomId'
 import { BOTTOM_CLOSED, BOTTOM_MIN, CENTER_MIN, SIDE_MIN, panelsFor } from '../utils/roomLayout'
 import { clearDrafts, getDraft, hasContent, sharedScorecards } from '../utils/scorecard'
 import { buildSession, hasEarlierCopy, saveSession } from '../utils/sessions'
@@ -94,6 +94,7 @@ export default function Room() {
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
   const [earlierCopy, setEarlierCopy] = useState(false) // the room was cleared since this browser was last here
+  const toldEarlierCopy = useRef(false)
 
   const { doc, awareness, yText, synced, joined, status: connStatus, wsServer } = useYjs(
     roomId, editor, MY_NAME, MY_COLOR, MY_ID
@@ -152,7 +153,7 @@ export default function Room() {
   if (layout.sideTab === 'feedback' && layout.sideOpen && seenFeedback !== feedbackText) setSeenFeedback(feedbackText)
 
   function takeCopy() {
-    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc), privateNotes: readText(notesKey(roomId, MY_ID)) ?? '' })
+    return buildSession({ doc, roomId, userId: MY_ID, role: myRole, round, question, project: recordProject(doc), privateNotes: readNotes(roomId, MY_ID) })
   }
 
   // The room is gone from the server, but this page still holds its contents. Keep them.
@@ -330,7 +331,11 @@ export default function Room() {
   useEffect(() => {
     if (!synced || !sharedMap || !yText) return
     if (!sharedMap.get('openedAt')) sharedMap.set('openedAt', Date.now())
-    if (hasEarlierCopy(roomId, sharedMap.doc)) setEarlierCopy(true)
+    // Told once: a short connection drop comes through here again.
+    if (!toldEarlierCopy.current && hasEarlierCopy(roomId, sharedMap.doc)) {
+      toldEarlierCopy.current = true
+      setEarlierCopy(true)
+    }
     if (!sharedMap.get('language')) {
       const lang = searchParams.get('lang') ?? 'python'
       sharedMap.set('language', lang)
