@@ -2,6 +2,7 @@ const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const { accessCodeProblem } = require('../accessCode')
+const ORIGINS = require('../origins')
 const { createRealtimeCall } = require('./realtime')
 
 const VOICE_PATH = '/api/voice'
@@ -13,7 +14,6 @@ const WAIT_MS = 10 * 60 * 1000
 const WRONG_CODE_DELAY_MS = 1000
 const MAX_MESSAGE_BYTES = 256 * 1024
 
-const ORIGINS = ['https://mockpad-kappa.vercel.app']
 const DEV_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173']
 
 const digest = (text) => crypto.createHash('sha256').update(String(text)).digest()

@@ -30,6 +30,8 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   let activeAt = Date.now()
   let signAt = Date.now() // when the person last did anything
   let checkedIn = false
+  let away = false // the page is hidden behind another tab
+  let resting = false // nobody was there, so the paid connection is closed until they are
   let notes = startNotes
   let drawing = { boxes: [], arrows: [] }
   let drawingSent = ''
@@ -211,6 +213,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     answerFrom = null
     parts = new Map()
     spoken = ''
+    resting = false
     send({ type: 'state', mode, state: 'connecting' })
     line = open({
       key,
@@ -225,7 +228,10 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
           if (!helping) runClock(true)
           tell(opening)
         }),
-        partial: live((id, text) => send({ type: 'partial', mode: here, id: partOf(id).turn, text })),
+        partial: live((id, text) => {
+          signAt = Date.now()
+          send({ type: 'partial', mode: here, id: partOf(id).turn, text })
+        }),
         heard: live((id, text) => {
           const part = partOf(id)
           part.text = text.trim()
@@ -247,7 +253,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
           clearTimeout(replyTimer)
           if (Date.now() - playedAt < CUT_IN_MS && answerFrom) extra = Math.min(1200, extra + 400)
           dropHeld() // Muse forgets a reply it was still making
-          activeAt = Date.now()
+          activeAt = signAt = Date.now()
           checkedIn = false
           answerFrom ??= Date.now()
           keepSpoken()
@@ -327,6 +333,22 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     if (runningSince) runClock(false)
   }
 
+  function reconnect(opening = TELL.reconnect) {
+    leaveLine()
+    signAt = Date.now()
+    send({ type: 'turns', turns, observed })
+    connect(list().length ? opening : mode === 'help' ? ASK.hello : TELL.start)
+  }
+
+  // Silence costs as much as speech.
+  function rest() {
+    if (resting || ended || !line) return
+    leaveLine()
+    resting = true
+    send({ type: 'state', mode, state: 'resting' })
+  }
+  const wake = () => resting && reconnect(TELL.awake)
+
   const silence = setInterval(() => {
     if (ended || mode !== 'interview' || checkedIn || !runningSince) return
     if (Date.now() - Math.max(activeAt, typedAt) < silenceMs) return
@@ -370,6 +392,14 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
       send({ type: 'hush' })
       tell(text)
     },
+    rest,
+    wake,
+    resting: () => resting,
+    setAway(on) {
+      away = on
+      if (!on) wake()
+    },
+    isAway: () => away,
     pause(name) {
       if (mode === 'help') return
       leaveLine()
@@ -403,10 +433,8 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     // The page lost its own connection. Nothing is said to nobody meanwhile.
     park: leaveLine,
     reconnect() {
-      if (line && runningSince) return
-      leaveLine()
-      send({ type: 'turns', turns, observed })
-      connect(list().length ? TELL.reconnect : mode === 'help' ? ASK.hello : TELL.start)
+      if (resting) return wake()
+      if (!line || !runningSince) reconnect()
     },
     idleMs: () => Date.now() - signAt,
     snapshot: () => ({ round: roundId, mode, turns, talk, pad, observed, pauses, ms: clock() }),

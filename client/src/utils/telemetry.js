@@ -1,10 +1,14 @@
 import { API_BASE } from './server'
+import { readText, writeText } from './browserStore.js'
+import { pageOf, sourceOf } from './visits.js'
 
 // Anonymous usage and speed numbers for the admin page. Never pass room IDs,
 // names, code or notes: error messages are left out because they can quote them.
 
 const FLUSH_MS = 10_000
 const MAX_QUEUE = 50
+const VISIT_KEY = 'mockpad-last-visit'
+const on = !navigator.webdriver // tests that drive a browser are not visitors
 let queue = []
 
 function flush() {
@@ -16,7 +20,7 @@ function flush() {
 }
 
 function push(event) {
-  if (queue.length < MAX_QUEUE) queue.push(event)
+  if (on && queue.length < MAX_QUEUE) queue.push(event)
 }
 
 export const trackCount = (name) => push({ type: 'count', name })
@@ -31,8 +35,29 @@ export function trackError(error) {
   })
 }
 
+// People are counted here, by remembering in this browser that it was counted today, so no
+// ID that could follow somebody is ever made or sent.
+function countVisitor() {
+  const today = new Date().toISOString().slice(0, 10)
+  const last = readText(VISIT_KEY)
+  if (last === today || writeText(VISIT_KEY, today)) return
+  trackCount('visitor')
+  if (!last) trackCount('visitor_new')
+  trackCount(`from_${sourceOf(document.referrer)}`)
+}
+
+// Umami only hears which page it is. The full address of a room lets anyone in.
+export function trackPage(path) {
+  const page = pageOf(path)
+  if (!page || !on) return
+  trackCount(`page_${page}`)
+  const from = sourceOf(document.referrer) === 'direct' ? '' : new URL(document.referrer).origin
+  window.umami?.track((props) => ({ ...props, url: page === 'home' ? '/' : `/${page}`, title: 'MockPad', referrer: from }))
+}
+
 export function startTelemetry() {
   trackCount('app_load')
+  countVisitor()
   window.addEventListener('error', (e) => e.error && trackError(e.error))
   window.addEventListener('unhandledrejection', (e) => trackError(e.reason))
   document.addEventListener('visibilitychange', () => {
