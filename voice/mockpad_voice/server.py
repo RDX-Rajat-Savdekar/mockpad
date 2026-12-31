@@ -18,6 +18,7 @@ HOST, PORT = "127.0.0.1", 4517
 # Any website can open a socket to this computer, and this service hears the microphone
 # and spends Claude usage, so only MockPad's own pages may connect.
 ORIGINS = [
+    "https://mockpad.rajatsavdekar.dev",
     "https://mockpad-kappa.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",

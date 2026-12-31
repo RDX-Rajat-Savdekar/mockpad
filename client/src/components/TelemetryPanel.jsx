@@ -13,19 +13,66 @@ const TIMINGS = [
   ['run_cpp', 'Run C++'],
 ]
 
+const ROOM_STEPS = [
+  ['Opened a room', () => true],
+  ['Two or more people', (s) => s.people > 1],
+  ['Wrote code or drew', (s) => s.steps.includes('code') || s.steps.includes('board')],
+  ['Ran code', (s) => s.steps.includes('ran')],
+  ['Filled in a scorecard', (s) => s.steps.includes('scored')],
+]
+const INTERVIEW_STEPS = [
+  ['Started an interview', () => true],
+  ['Answered once', (s) => s.answers >= 1],
+  ['Answered five times', (s) => s.answers >= 5],
+  ['Got their report', (s) => s.steps.includes('report')],
+]
+const STEP_NAMES = {
+  question: 'picked a question', code: 'wrote code', ran: 'ran code', board: 'drew', scored: 'scorecard',
+  together: 'together', answered: 'answered', talked: 'answered 5 times', helper: 'asked the helper', report: 'got the report',
+}
+const SOURCES = { direct: 'a link or typed address', google: 'Google', github: 'GitHub', linkedin: 'LinkedIn', social: 'social media or chat', other: 'other sites' }
+
+const dayOf = (at) => new Date(at).toISOString().slice(0, 10)
+const minutesOf = (sessions) => {
+  const all = sessions.map((s) => s.ms / 60_000).sort((a, b) => a - b)
+  return all.length ? Math.round(all[Math.floor(all.length / 2)]) : 0
+}
+
+function Progress({ title, sessions, steps }) {
+  return (
+    <figure style={styles.card}>
+      <figcaption style={styles.cardTitle}>{title}</figcaption>
+      {sessions.length === 0 ? <p style={styles.note}>None recorded yet.</p> : <>
+        <ol style={styles.steps}>
+          {steps.map(([label, reached]) => {
+            const n = sessions.filter(reached).length
+            return (
+              <li key={label}>
+                <div style={styles.stepText}><span>{label}</span><span>{n} · {Math.round((n / sessions.length) * 100)}%</span></div>
+                <div style={styles.track}><div style={{ ...styles.fill, width: `${(n / sessions.length) * 100}%` }} /></div>
+              </li>
+            )
+          })}
+        </ol>
+        <p style={styles.note}>Typical length: {minutesOf(sessions) < 1 ? 'under a minute' : `${minutesOf(sessions)} min`}.</p>
+      </>}
+    </figure>
+  )
+}
+
 const formatMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
   month: 'short', day: 'numeric', timeZone: 'UTC',
 })
 
-function DailyBars({ title, days, value, unit }) {
+function DailyBars({ title, days, value, unit, headline }) {
   const values = days.map(value)
   const max = Math.max(...values, 1)
   const total = values.reduce((a, b) => a + b, 0)
   return (
     <figure style={styles.card}>
       <figcaption style={styles.cardTitle}>{title}</figcaption>
-      <div style={styles.total}>{total} <span style={styles.muted}>in {days.length} days</span></div>
+      <div style={styles.total}>{headline?.[0] ?? total} <span style={styles.muted}>{headline?.[1] ?? `in ${days.length} days`}</span></div>
       <div style={styles.bars}>
         {days.map((d, i) => (
           <div
@@ -70,14 +117,68 @@ export default function TelemetryPanel({ passkey }) {
     return <p style={styles.note}>{failed ? 'Telemetry is unavailable. The server may need updating.' : 'Loading telemetry…'}</p>
   }
 
-  const { days, errors } = data
+  const { days, errors, sessions = [] } = data
   const sum = (name) => days.reduce((n, d) => n + (d.counts[name] ?? 0), 0)
+  const rooms = sessions.filter((s) => s.kind === 'room')
+  const talks = sessions.filter((s) => s.kind === 'interview')
+  const from = Object.entries(SOURCES).map(([id, label]) => [label, sum(`from_${id}`)]).filter(([, n]) => n).sort((a, b) => b[1] - a[1])
   const runs = sum('run_ok') + sum('run_unavailable')
   const latest = (name) => days.findLast((d) => d.timings[name])
 
+  async function download() {
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/telemetry?all`, { headers: { 'x-passkey': passkey } })
+      if (!res.ok) throw new Error(`status ${res.status}`)
+      const url = URL.createObjectURL(await res.blob())
+      const link = Object.assign(document.createElement('a'), { href: url, download: `mockpad-numbers-${dayOf(Date.now())}.json` })
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch {
+      setFailed(true)
+    }
+  }
+
   return (
     <section style={styles.wrap}>
-      <h2 style={styles.h2}>Usage and speed</h2>
+      <div style={styles.head}>
+        <h2 style={{ ...styles.h2, margin: 0 }}>People and progress</h2>
+        <button type="button" onClick={download} style={styles.button}>Download 90 days</button>
+      </div>
+      <div style={styles.grid}>
+        <DailyBars title="Visitors each day" unit="visitors" days={days} value={(d) => d.counts.visitor ?? 0} headline={[sum('visitor_new'), `new in ${days.length} days`]} />
+        <DailyBars title="Sessions each day" unit="sessions" days={days} value={(d) => sessions.filter((s) => dayOf(s.at) === d.date).length} />
+        <Progress title="Rooms: how far they got" sessions={rooms} steps={ROOM_STEPS} />
+        <Progress title="AI interviews: how far they got" sessions={talks} steps={INTERVIEW_STEPS} />
+      </div>
+      <p style={styles.note}>
+        A visitor is one browser on one day. {sum('page_interview')} page views were of the AI interview and {sum('page_home')} of the homepage.
+        {from.length > 0 && ` People came from ${from.map(([label, n]) => `${label} (${n})`).join(', ')}.`}
+      </p>
+
+      <h3 style={styles.h3}>Latest sessions</h3>
+      {sessions.length === 0 ? <p style={styles.note}>None recorded yet. A room is added 10 minutes after everybody has left.</p> : (
+        <div style={styles.scroll}>
+          <table style={styles.table}>
+            <thead>
+              <tr>{['When', 'What', 'Round', 'Minutes', 'People at once', 'What they did'].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {sessions.slice(-20).reverse().map((s, i) => (
+                <tr key={`${s.at}${i}`}>
+                  <td style={styles.td}>{new Date(s.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                  <td style={styles.td}>{s.kind === 'interview' ? 'AI interview' : 'Room'}</td>
+                  <td style={styles.td}>{s.round.replaceAll('-', ' ') || '–'}</td>
+                  <td style={styles.td}>{s.ms < 60_000 ? '< 1' : Math.round(s.ms / 60_000)}</td>
+                  <td style={styles.td}>{s.people}</td>
+                  <td style={{ ...styles.td, whiteSpace: 'normal' }}>{s.steps.map((step) => STEP_NAMES[step] ?? step).join(', ') || 'only looked'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h2 style={{ ...styles.h2, marginTop: '40px' }}>Usage and speed</h2>
       {failed && <p style={styles.note}>Could not refresh. Showing the last numbers received.</p>}
 
       <div style={styles.grid}>
@@ -142,6 +243,12 @@ export default function TelemetryPanel({ passkey }) {
 
 const styles = {
   wrap: { marginBottom: '40px' },
+  head: { display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' },
+  button: { padding: '8px 14px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: 'var(--surface-raised)', color: 'var(--text)', font: 'inherit', fontSize: 'var(--text-md)', cursor: 'pointer' },
+  steps: { listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'grid', gap: '10px' },
+  stepText: { display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: 'var(--text-md)', color: 'var(--text)' },
+  track: { height: '6px', marginTop: '4px', borderRadius: '3px', background: 'var(--border-subtle)' },
+  fill: { height: '100%', borderRadius: '3px', background: 'var(--select)' },
   h2: { fontSize: 'var(--text-xl)', fontWeight: '600', color: 'var(--text-strong)', marginBottom: '16px' },
   h3: { fontSize: 'var(--text-lg)', fontWeight: '600', color: 'var(--text)', margin: '24px 0 8px' },
   note: { fontSize: 'var(--text-md)', color: 'var(--text-muted)', margin: '12px 0' },

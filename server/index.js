@@ -4,6 +4,7 @@ const { WebSocketServer } = require('ws')
 const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocket/bin/utils')
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
+const { createRoomSessions } = require('./roomSessions')
 const { createTelemetry } = require('./telemetry')
 const { createAi } = require('./ai')
 const { createEndedRooms } = require('./endedRooms')
@@ -27,7 +28,8 @@ const ldb = new LeveldbPersistence('./storage')
 const DATA_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
 const telemetry = createTelemetry(DATA_DIR)
 const voice = createVoice({ dataDir: DATA_DIR })
-const interviews = createInterviews({ dataDir: DATA_DIR })
+const interviews = createInterviews({ dataDir: DATA_DIR, onFinish: telemetry.session })
+const roomSessions = createRoomSessions({ record: telemetry.session })
 
 const ADMIN_PASSKEY = process.env.ADMIN_PASSKEY || 'asdf'
 
@@ -82,6 +84,7 @@ async function deleteRoom(roomName, reason, { ended = false } = {}) {
     setTimeout(() => terminatedRooms.delete(roomName), REJOIN_BLOCK_MS)
   }
 
+  roomSessions.finish(roomName, docs.get(roomName))
   clearTimeout(compactTimers.get(roomName))
   compactTimers.delete(roomName)
   roomOpenedAt.delete(roomName)
@@ -117,6 +120,7 @@ async function deleteRoom(roomName, reason, { ended = false } = {}) {
 
 // y-websocket drops the document from memory, after writeState. It stays on disk.
 function onRoomEmpty(roomName) {
+  roomSessions.empty(roomName, docs.get(roomName))
   roomConnections.delete(roomName)
   roomOpenedAt.delete(roomName)
   roomUsedAt.delete(roomName)
@@ -219,7 +223,8 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && req.url.startsWith('/api/admin/')) {
     const header = req.headers['x-passkey']
-    const query = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams.get('passkey')
+    const url = new URL(req.url, 'http://localhost')
+    const query = url.searchParams.get('passkey')
     if (header !== ADMIN_PASSKEY && query !== ADMIN_PASSKEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: false, error: 'Unauthorized' }))
@@ -228,7 +233,7 @@ const server = http.createServer((req, res) => {
 
     if (req.url.startsWith('/api/admin/telemetry')) {
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, ...telemetry.summary() }))
+      res.end(JSON.stringify({ ok: true, ...telemetry.summary(url.searchParams.has('all') ? 90 : 30) }))
       return
     }
 
@@ -351,6 +356,7 @@ wss.on('connection', (ws, req) => {
   if (!roomOpenedAt.has(roomName)) roomOpenedAt.set(roomName, Date.now())
   roomUsedAt.set(roomName, Date.now())
   telemetry.count('room_joined')
+  roomSessions.join(roomName, roomConnections.get(roomName).size)
   telemetry.peak('rooms', [...roomConnections.values()].filter((conns) => conns.size > 0).length)
   telemetry.peak('connections', totalConnections())
 
@@ -430,6 +436,8 @@ process.on('unhandledRejection', (err) => {
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
+    interviews.endAll()
+    roomSessions.finishAll(docs)
     telemetry.flush()
     process.exit(0)
   })

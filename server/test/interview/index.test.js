@@ -61,6 +61,7 @@ test('off without a key or a good code, and closed to other sites', async (t) =>
   const live = await setUp(t, { env: { ...ENV, NODE_ENV: 'production' } })
   assert.equal(await (await live.page()).closed, 1008)
   assert.equal((await (await live.page('https://mockpad-kappa.vercel.app')).next('status')).state, 'ready')
+  assert.equal((await (await live.page('https://mockpad.rajatsavdekar.dev')).next('status')).state, 'ready')
 })
 
 test('nothing starts, and nothing is paid for, without the right code', async (t) => {
@@ -230,4 +231,23 @@ test('guessing codes over many sockets is slowed down too', async (t) => {
     await p.closed
   }
   assert.deepEqual(new Set(reasons), new Set(['wait']))
+})
+
+test('one record says how long an interview was and how far it got, not what was said', async (t) => {
+  const records = []
+  const { page, lines } = await setUp(t, { onFinish: (r) => records.push(r) })
+  const me = await page()
+  await me.next('unlocked')
+  me.send(START)
+  await me.next('started')
+  await wait(20)
+  lines[0].on.turn('a')
+  lines[0].on.heard('a', 'I would use a private heap')
+  me.send({ type: 'pad', text: 'private code' })
+  me.send({ type: 'end' })
+  await me.next('review')
+  assert.equal(records.length, 1)
+  assert.equal(records[0].round, 'coding')
+  assert.deepEqual(records[0].steps, ['answered', 'code', 'report'])
+  assert.doesNotMatch(JSON.stringify(records), /private/)
 })

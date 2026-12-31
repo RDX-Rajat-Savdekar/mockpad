@@ -1,3 +1,10 @@
 {
+  "headers": [{
+    "source": "/moved.json",
+    "headers": [
+      { "key": "Access-Control-Allow-Origin", "value": "https://mockpad-kappa.vercel.app" },
+      { "key": "Cache-Control", "value": "no-store" }
+    ]
+  }],
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
