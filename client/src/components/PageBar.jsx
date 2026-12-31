@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import '../styles/home.css'
 
-const PAGES = [['/stories', 'Stories'], ['/history', 'History'], ['/videos', 'Videos']]
+const PAGES = [['/interview', 'AI interview'], ['/stories', 'Stories'], ['/history', 'History'], ['/videos', 'Videos']]
 
 export default function PageBar({ home }) {
   return (

@@ -90,6 +90,7 @@ const createProvider = (name, label, defaults) => (env) => {
 }
 
 module.exports = {
+  readEvents,
   createOpenAi: createProvider('OPENAI', 'OpenAI', { base: 'https://api.openai.com/v1' }),
   // Minimal effort answered this round's questions as well as medium, in half the time.
   createMuse: createProvider('MUSE', 'Muse (Meta)', { base: 'https://api.meta.ai/v1', model: 'muse-spark-1.3', effort: 'minimal' }),
