@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { INTERVIEW_ROUNDS } from '../src/data/interview/questions.js'
+import { loadReports, saveReport } from '../src/utils/interviewReports.js'
+import { DEFAULT_SETTINGS, PRESETS, cleanSettings, presetOf } from '../src/utils/interviewSettings.js'
+import { describeDiagram, mermaidText } from '../src/utils/mermaidText.js'
+import { fakeStorage } from './helpers.js'
+
+const node = (id, more) => ({ id, label: id, detail: '', shape: 'step', mark: false, ...more })
+
+test('boxes and arrows become Mermaid text, with ids that cannot clash with its own words', () => {
+  const text = mermaidText({ layout: 'flow', nodes: [node('end', { mark: true }), node('b', { shape: 'store', detail: 'keeps links' })], edges: [{ from: 'end', to: 'b', label: 'saves' }] })
+  assert.deepEqual(text.split('\n'), ['flowchart TB', 'n0("`**end**`")', 'class n0 now', 'n1[("`**b**', 'keeps links`")]', 'n0 -->|"saves"| n1'])
+})
+
+test('nothing in a label can act as Mermaid or HTML', () => {
+  const nasty = '"] --> x; <img src=x onerror=1> `**` %%{init}%% click #quot;\nend'
+  for (const layout of ['flow', 'story', 'sequence']) {
+    const text = mermaidText({ layout, nodes: [node('a', { label: nasty, detail: nasty }), node('b')], edges: [{ from: 'a', to: 'b', label: nasty }] })
+    assert.doesNotMatch(text.replaceAll('<br/>', ''), /<|%%\{|click #quot|\] -->|x;\s*<|`\*\*`/)
+  }
+})
+
+test('a sequence keeps the order of its messages', () => {
+  const text = mermaidText({ layout: 'sequence', nodes: [node('user', { shape: 'person' }), node('api')], edges: [{ from: 'user', to: 'api', label: 'open link' }, { from: 'api', to: 'user', label: '' }] })
+  assert.deepEqual(text.split('\n'), ['sequenceDiagram', 'actor n0 as user', 'participant n1 as api', 'n0->>n1: open link', 'n1->>n0: then'])
+  assert.equal(describeDiagram({ nodes: [node('a', { detail: 'x' }), node('b')], edges: [{ from: 'a', to: 'b', label: '' }] }), 'a: x. b. a to b')
+})
+
+test('settings from an older version or edited by hand fall back one by one', () => {
+  assert.deepEqual(cleanSettings(null), DEFAULT_SETTINGS)
+  assert.deepEqual(cleanSettings({ board: 'float', transcript: 'x', hops: 'yes', patience: 5 }), { ...DEFAULT_SETTINGS, board: 'float' })
+  assert.equal(presetOf(DEFAULT_SETTINGS), 'recommended')
+  assert.equal(presetOf({ ...DEFAULT_SETTINGS, hops: true }), 'custom')
+  for (const { id, set } of PRESETS) assert.equal(presetOf({ ...DEFAULT_SETTINGS, ...set }), id)
+})
+
+test('reports: the newest 12 are kept, damaged ones are skipped', () => {
+  const items = fakeStorage()
+  const report = (startedAt) => ({ startedAt, round: { id: 'coding' }, turns: [], pauses: [], observed: [], comments: [], cards: [], picture: null })
+  for (let i = 1; i <= 15; i += 1) assert.equal(saveReport(report(i)), null)
+  items.set('mockpad-interview-report-99', '{"startedAt":99}')
+  assert.deepEqual(loadReports().map((r) => r.startedAt), [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4])
+})
+
+test('without room for the drawing, the words are still kept', () => {
+  fakeStorage({ limit: 2000 })
+  const report = { startedAt: 1, round: { id: 'design' }, turns: [], pauses: [], observed: [], comments: [], cards: [], picture: 'x'.repeat(5000) }
+  assert.equal(saveReport(report), null)
+  assert.equal(loadReports()[0].picture, null)
+})
+
+test('every question can be asked', () => {
+  for (const round of INTERVIEW_ROUNDS) {
+    assert.ok(round.questions.length >= 6)
+    for (const { title, text } of round.questions) assert.ok(title && text.length > 10 && text.length < 3000)
+    assert.equal(new Set(round.questions.map((q) => q.title)).size, round.questions.length)
+  }
+})
+
+test('a line that begins like a list is still shown', () => {
+  const at = (detail) => mermaidText({ layout: 'flow', nodes: [node('a', { detail }), node('b')], edges: [] }).split('\n')[2]
+  assert.equal(at('1. count'), '1#46; count`")')
+  assert.equal(at('- count'), '#45; count`")')
+  assert.equal(at('count 1.5'), 'count 1.5`")')
+})
