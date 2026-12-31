@@ -293,15 +293,23 @@ test('something the person asked for is not thrown away when the interviewer spe
   t.interview.end()
 })
 
-test('answer notes reach the interviewer, the helper and the notes, but never a picture', async () => {
-  const { helper, interviewer, ROUNDS } = require('../../interview/prompts')
-  assert.match(interviewer(ROUNDS.coding, 'Q', 'use a heap'), /use a heap/)
-  assert.match(helper('Q', '', '', '', 'use a heap'), /use a heap/)
-  assert.doesNotMatch(interviewer(ROUNDS.coding, 'Q'), /answer notes/)
-  const drawn = []
-  const t = fake({ guide: 'use a heap', draw: async (o) => { drawn.push(o); return { card: null, comments: [] } } })
+test('answer notes reach the interviewer, the helper and the review, but nothing shown during the interview', async () => {
+  const seen = { draw: [], observe: [], review: [] }
+  const keep = (name, result) => async (options) => { seen[name].push(options); return result }
+  const t = fake({ guide: 'use a heap', draw: keep('draw', { card: null, comments: [] }), observe: keep('observe', null), review: keep('review', {}) })
   t.lines[0].on.ready()
+  t.say('How would you start?')
+  t.answer('a1', 'I would count each word in a map and then sort the words by their count.')
+  t.say('What does that cost?')
   t.interview.show()
-  assert.equal(JSON.stringify(drawn).includes('heap'), false)
+  await wait(5)
+  await t.interview.review()
+  t.interview.pause()
+  assert.match(t.lines[0].instructions, /use a heap/)
+  assert.match(t.lines.at(-1).instructions, /tutor[^]*use a heap/)
+  assert.match(JSON.stringify(seen.review), /use a heap/)
+  assert.ok(seen.draw.length && seen.observe.length)
+  assert.doesNotMatch(JSON.stringify([seen.draw, seen.observe]), /heap/)
   t.interview.end()
+  assert.doesNotMatch(fake().lines[0].instructions, /answer notes/)
 })

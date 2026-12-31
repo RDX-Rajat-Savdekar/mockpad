@@ -75,6 +75,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
   const [pick, setPick] = useState(SURPRISE) // or a question's title, OWN or QBANK
   const [found, setFound] = useState(null) // a question from QBank
   const [browsing, setBrowsing] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [own, setOwn] = useState('')
   const round = findInterviewRound(roundId)
 
@@ -88,7 +89,10 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
   }
 
   async function start(picked) {
-    onStart(fromQBank(picked, ...await loadNotes(picked)))
+    setLoading(true)
+    const notes = await loadNotes(picked)
+    setLoading(false)
+    onStart(fromQBank(picked, ...notes))
   }
 
   function choose(picked) {
@@ -150,7 +154,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
           <CallFields settings={settings} onChange={onSettings} />
           <ViewFields settings={settings} onChange={onSettings} />
         </details>
-        <button className="iv-main" disabled={busy}>{busy ? 'Starting…' : 'Start talking'}</button>
+        <button className="iv-main" disabled={busy || loading}>{busy || loading ? 'Starting…' : 'Start talking'}</button>
         {problem && <p role="alert" className="iv-problem">{problem}</p>}
         <p className="iv-quiet">Headphones work best. What you say, type and draw goes to Meta’s AI service. MockPad keeps none of it on its server; your report stays in this browser.</p>
       </form>

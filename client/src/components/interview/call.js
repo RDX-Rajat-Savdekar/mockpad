@@ -311,7 +311,7 @@ export function createInterviewCall() {
       else connect() // it sends the code once it is open
     },
     async start({ round, question, settings }) {
-      if (state.busy) return
+      if (state.busy || disposed) return // or the page was left
       set({ busy: true, problem: '' })
       try {
         if (!await openAudio()) return
