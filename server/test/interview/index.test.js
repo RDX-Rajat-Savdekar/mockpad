@@ -61,6 +61,7 @@ test('off without a key or a good code, and closed to other sites', async (t) =>
   const live = await setUp(t, { env: { ...ENV, NODE_ENV: 'production' } })
   assert.equal(await (await live.page()).closed, 1008)
   assert.equal((await (await live.page('https://mockpad-kappa.vercel.app')).next('status')).state, 'ready')
+  assert.equal((await (await live.page('https://mockpad.rajatsavdekar.dev')).next('status')).state, 'ready')
 })
 
 test('nothing starts, and nothing is paid for, without the right code', async (t) => {
@@ -117,7 +118,7 @@ test('a guessed id does not open somebody’s interview', async (t) => {
 })
 
 test('two at once, then the place is free again, with a review', async (t) => {
-  const { page, lines } = await setUp(t)
+  const { page, lines } = await setUp(t, { maxAtOnce: 2 })
   const [a, b, c] = [await page(), await page(), await page()]
   a.send(START)
   b.send(START)
@@ -230,4 +231,66 @@ test('guessing codes over many sockets is slowed down too', async (t) => {
     await p.closed
   }
   assert.deepEqual(new Set(reasons), new Set(['wait']))
+})
+
+test('one record says how long an interview was and how far it got, not what was said', async (t) => {
+  const records = []
+  const { page, lines } = await setUp(t, { onFinish: (r) => records.push(r) })
+  const me = await page()
+  await me.next('unlocked')
+  me.send(START)
+  await me.next('started')
+  await wait(20)
+  lines[0].on.turn('a')
+  lines[0].on.heard('a', 'I would use a private heap')
+  me.send({ type: 'pad', text: 'private code' })
+  me.send({ type: 'end' })
+  await me.next('review')
+  assert.equal(records.length, 1)
+  assert.equal(records[0].round, 'coding')
+  assert.deepEqual(records[0].steps, ['answered', 'code', 'report'])
+  assert.doesNotMatch(JSON.stringify(records), /private/)
+})
+
+test('a quiet interview hangs up, costs nothing, and goes on when the person does something', async (t) => {
+  const { page, lines, dataDir } = await setUp(t, { restMs: 60, tickMs: 10 })
+  const state = async (p, wanted) => { while ((await p.next('state')).state !== wanted); }
+  const spent = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'interview-usage.json'), 'utf8')).ms
+  const p = await page()
+  p.send(START)
+  await state(p, 'resting')
+  assert.equal(lines[0].closed, true)
+  const paid = spent()
+  await wait(100)
+  assert.equal(spent(), paid)
+  assert.equal(lines.length, 1)
+  for (const act of [{ type: 'pad', text: 'x = 1' }, { type: 'reconnect' }, { type: 'press', name: 'hint' }, { type: 'away', on: false }]) {
+    const before = lines.length
+    p.send(act)
+    await state(p, 'connecting')
+    assert.equal(lines.length, before + 1)
+    await state(p, 'resting')
+    assert.equal(lines.at(-1).closed, true)
+  }
+  p.send({ type: 'pause' }) // the helper can be asked straight away
+  await state(p, 'connecting')
+  p.send({ type: 'end' })
+  await p.next('ended')
+})
+
+test('behind another tab it hangs up sooner, and typing keeps it open', async (t) => {
+  const { page, lines } = await setUp(t, { restMs: 5000, awayRestMs: 60, tickMs: 10 })
+  const p = await page()
+  p.send(START)
+  await p.next('started')
+  await wait(100)
+  assert.equal(lines[0].closed, false)
+  p.send({ type: 'away', on: true })
+  for (let i = 0; i < 6; i += 1) {
+    p.send({ type: 'pad', text: `x${i}` })
+    await wait(20)
+  }
+  assert.equal(lines[0].closed, false)
+  await wait(120)
+  assert.equal(lines[0].closed, true)
 })

@@ -1,17 +1,23 @@
 const fs = require('fs')
 const path = require('path')
 
-// Daily aggregates only: counters, timings and peaks. Room IDs, names, code,
-// notes and IP addresses must never be recorded here.
+// Daily counters, timings and peaks, and one line for each session: when, how long and how
+// far it got. Room IDs, names, code, notes, IP addresses and anything that tells one
+// visitor from another must never be recorded here.
 
 const RETAIN_DAYS = 90
 const FLUSH_MS = 30 * 1000
+const MAX_SESSIONS = 2000
 const MAX_ERRORS_PER_SOURCE = 25
 const MAX_CLIENT_EVENTS_PER_MIN = 600
 const BUCKETS_MS = [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000]
 
 // The endpoint is public, so browsers may only report these names.
-const CLIENT_COUNTS = new Set(['app_load', 'run_ok', 'run_unavailable', 'room_sync_timeout'])
+const CLIENT_COUNTS = new Set([
+  'app_load', 'run_ok', 'run_unavailable', 'room_sync_timeout', 'visitor', 'visitor_new',
+  ...['home', 'room', 'interview', 'stories', 'history', 'videos'].map((page) => `page_${page}`),
+  ...['direct', 'google', 'github', 'linkedin', 'social', 'other'].map((source) => `from_${source}`),
+])
 const CLIENT_TIMINGS = new Set([
   'first_paint', 'room_sync', 'run_python', 'run_javascript', 'run_java', 'run_cpp',
 ])
@@ -38,14 +44,14 @@ function percentile(timing, p) {
 
 function createTelemetry(dir) {
   const file = path.join(dir, 'daily.json')
-  let state = { days: {}, errors: [] }
+  let state = { days: {}, errors: [], sessions: [] }
   let dirty = false
   let windowStart = 0
   let windowCount = 0
 
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
-    state = { days: saved.days ?? {}, errors: saved.errors ?? [] }
+    state = { days: saved.days ?? {}, errors: saved.errors ?? [], sessions: Array.isArray(saved.sessions) ? saved.sessions.filter((s) => Number.isFinite(s?.at) && Array.isArray(s.steps)) : [] }
   } catch (err) {
     if (err.code !== 'ENOENT') {
       console.error('[telemetry] could not read saved data, keeping a copy:', err.message)
@@ -92,6 +98,13 @@ function createTelemetry(dir) {
     state.errors = state.errors.filter((e) => (kept[e.source] = (kept[e.source] ?? 0) + 1) <= MAX_ERRORS_PER_SOURCE)
   }
 
+  // `record` may still get another step afterwards.
+  function session(record) {
+    dirty = true
+    state.sessions.push(record)
+    if (state.sessions.length > MAX_SESSIONS) state.sessions.shift()
+  }
+
   // Returns false when the shared per-minute budget is used up.
   function ingestClient(payload) {
     const now = Date.now()
@@ -121,13 +134,15 @@ function createTelemetry(dir) {
       }
       out.push({ date, counts: d.counts, peaks: d.peaks, timings })
     }
-    return { days: out, errors: state.errors }
+    const since = Date.parse(out[0].date)
+    return { days: out, errors: state.errors, sessions: state.sessions.filter((s) => s.at >= since) }
   }
 
   function flush() {
     if (!dirty) return
     const cutoff = new Date(Date.now() - RETAIN_DAYS * 86400000).toISOString().slice(0, 10)
     for (const date of Object.keys(state.days)) if (date < cutoff) delete state.days[date]
+    state.sessions = state.sessions.filter((s) => s.at >= Date.parse(cutoff))
     try {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(`${file}.tmp`, JSON.stringify(state))
@@ -139,7 +154,7 @@ function createTelemetry(dir) {
   }
 
   setInterval(flush, FLUSH_MS).unref()
-  return { count, timing, peak, error, ingestClient, summary, flush }
+  return { count, timing, peak, error, session, ingestClient, summary, flush }
 }
 
 module.exports = { createTelemetry }

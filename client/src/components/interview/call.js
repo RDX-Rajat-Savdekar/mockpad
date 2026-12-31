@@ -227,7 +227,7 @@ export function createInterviewCall() {
     const worklet = new AudioWorkletNode(audio, 'mic', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
     worklet.port.onmessage = ({ data }) => {
       micLevel = data.level
-      if (inRoom() && !state.muted && socket?.readyState === WebSocket.OPEN) socket.send(data.pcm)
+      if (inRoom() && !state.muted && state.state !== 'resting' && socket?.readyState === WebSocket.OPEN) socket.send(data.pcm)
     }
     audio.createMediaStreamSource(mic).connect(worklet)
     return true
@@ -362,6 +362,7 @@ export function createInterviewCall() {
       flush('pad')
       send({ type: 'show', text })
     },
+    away: (on) => send({ type: 'away', on }),
     setAutoDraw: (on) => send({ type: 'auto', on }),
     dismiss(text) {
       set({ comments: state.comments.filter((c) => c.text !== text) })

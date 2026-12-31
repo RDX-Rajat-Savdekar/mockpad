@@ -4,14 +4,16 @@ import './index.css'
 import './styles/tokens.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
+import { settleAddress } from './utils/move.js'
 import { startTelemetry } from './utils/telemetry.js'
 
-startTelemetry()
-
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-)
+if (!await settleAddress()) {
+  startTelemetry()
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+}
