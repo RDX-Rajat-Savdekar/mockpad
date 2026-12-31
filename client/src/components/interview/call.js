@@ -247,6 +247,7 @@ export function createInterviewCall() {
     const report = {
       round: { id: state.round.id, label: state.round.label, pad: state.round.pad },
       question: state.question.text,
+      questionTitle: state.question.id ? state.question.title : '',
       startedAt: state.startedAt,
       ms,
       message,
@@ -310,7 +311,7 @@ export function createInterviewCall() {
       else connect() // it sends the code once it is open
     },
     async start({ round, question, settings }) {
-      if (state.busy) return
+      if (state.busy || disposed) return // or the page was left
       set({ busy: true, problem: '' })
       try {
         if (!await openAudio()) return
@@ -332,7 +333,7 @@ export function createInterviewCall() {
         boxes = { boxes: [], arrows: [] }
         set({ ...EMPTY, screen: 'room', busy: false, round, question, pad: question.starter ?? '', notes: round.notes ?? '', startedAt: Date.now(), report: null })
         send({
-          type: 'start', round: round.id, question: question.text, starter: question.starter ?? '', notes: round.notes ?? '',
+          type: 'start', round: round.id, question: question.text, starter: question.starter ?? '', guide: question.guide ?? '', notes: round.notes ?? '',
           voice: settings.voice, helperVoice: settings.helperVoice, patience: settings.patience, autoDraw: settings.autoDraw,
         })
       }

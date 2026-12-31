@@ -17,7 +17,7 @@ const asText = (turns) => turns.map(({ who, text }) => `${who === 'you' ? 'Candi
 
 // One practice interview. It outlives any single connection to Muse: pausing closes the
 // interviewer and opens the helper, and going on opens the interviewer again with what was said.
-function createInterview({ key, url, round: roundId, question, starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS, retries = RETRIES_MS }) {
+function createInterview({ key, url, round: roundId, question, guide = '', starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS, retries = RETRIES_MS }) {
   const round = ROUNDS[roundId]
   const turns = [] // the interview: { id, who, text, at }
   let talk = [] // the current talk with the helper
@@ -217,7 +217,7 @@ function createInterview({ key, url, round: roundId, question, starter = '', sta
       url,
       patience: NOTICE_MS,
       voice: helping ? helperVoice : voice,
-      instructions: helping ? helper(question, asText(turns).slice(-24_000), pad.slice(-MAX_PAD), observed.map((o) => `${o.heard}${o.missing ? ` Missing: ${o.missing}` : ''}`).join('\n').slice(-4000)) : interviewer(round, question),
+      instructions: helping ? helper(question, asText(turns).slice(-24_000), pad.slice(-MAX_PAD), observed.map((o) => `${o.heard}${o.missing ? ` Missing: ${o.missing}` : ''}`).join('\n').slice(-4000), guide) : interviewer(round, question, guide),
       history: list(),
       on: {
         ready: live(() => {
@@ -354,7 +354,7 @@ function createInterview({ key, url, round: roundId, question, starter = '', sta
       checkedIn = false
     },
     dismiss(text) { comments = comments.filter((c) => c.text !== text) },
-    review: () => review({ key, round: roundId, question, turns: turns.filter((t) => t.text), conversation: asText(turns), observed, pauses: pauses.length, pad, notes, drawing, signal: AbortSignal.timeout(50_000) }),
+    review: () => review({ key, round: roundId, question, guide, turns: turns.filter((t) => t.text), conversation: asText(turns), observed, pauses: pauses.length, pad, notes, drawing, signal: AbortSignal.timeout(50_000) }),
     setAutoDraw(on) { autoDraw = on },
     // `request` is what the person asked for in words, or nothing for a diagram of the talk.
     show(request) {

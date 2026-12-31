@@ -84,3 +84,5 @@ body:has(.iv-report) { overflow: auto; background: var(--surface); }
   .iv-report h2, .iv-report h3 { break-after: avoid; }
   .iv-points > div, .iv-said { break-inside: avoid; }
 }
+
+.iv-asked { white-space: pre-wrap; overflow-wrap: anywhere; }

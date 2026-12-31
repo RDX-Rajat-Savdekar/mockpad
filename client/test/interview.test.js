@@ -4,6 +4,9 @@ import { INTERVIEW_ROUNDS } from '../src/data/interview/questions.js'
 import { loadReports, saveReport } from '../src/utils/interviewReports.js'
 import { DEFAULT_SETTINGS, PRESETS, cleanSettings, presetOf } from '../src/utils/interviewSettings.js'
 import { describeDiagram, mermaidText } from '../src/utils/mermaidText.js'
+import { readFileSync } from 'node:fs'
+import { QUESTION_TYPES } from '../src/data/interviewGuides.js'
+import { MAX_QUESTION, SPOKEN_TYPES, firstTypeOf, fromQBank } from '../src/utils/interviewQuestion.js'
 import { fakeStorage } from './helpers.js'
 
 const node = (id, more) => ({ id, label: id, detail: '', shape: 'step', mark: false, ...more })
@@ -63,4 +66,26 @@ test('a line that begins like a list is still shown', () => {
   assert.equal(at('1. count'), '1#46; count`")')
   assert.equal(at('- count'), '#45; count`")')
   assert.equal(at('count 1.5'), 'count 1.5`")')
+})
+
+const qbank = (path) => JSON.parse(readFileSync(new URL(`../public/questions/v1/${path}.json`, import.meta.url)))
+
+test('every spoken QBank question fits an interview, with its notes kept apart', () => {
+  let withNotes = 0
+  for (const { id, type, hasGuide, hasFollowUps } of qbank('index')) {
+    if (!SPOKEN_TYPES.includes(type)) continue
+    const { round, question } = fromQBank(qbank(`prompt/${id}`), hasGuide ? qbank(`guide/${id}`) : null, hasFollowUps ? qbank(`followups/${id}`) : null)
+    assert.ok(round && question.text.length >= 10 && question.text.length < MAX_QUESTION, id)
+    assert.ok(question.starter.length < 2000, id)
+    if (hasGuide) {
+      withNotes += 1
+      assert.ok(question.guide.length > 10 && !question.guide.includes('undefined'), id)
+    }
+  }
+  assert.ok(withNotes > 50)
+})
+
+test('each round opens QBank on a kind of its own', () => {
+  assert.deepEqual(INTERVIEW_ROUNDS.map((r) => firstTypeOf(r.id)), ['dsa', 'hld', 'behavioral'])
+  for (const type of SPOKEN_TYPES) assert.ok(QUESTION_TYPES[type])
 })
