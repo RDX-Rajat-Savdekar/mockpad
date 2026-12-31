@@ -26,6 +26,7 @@ const ORIGINS = ['https://mockpad-kappa.vercel.app']
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 // What a person may do at once, and then again each second.
 const PRESSES = { burst: 8, perSecond: 0.5 } // each may open a connection or ask for a reply
+const GUESSES = { burst: 20, perSecond: 0.5 } // of the access code, by everybody together
 const FRAMES = { burst: 100, perSecond: 40 } // speech is 31 frames a second
 const VOICES = new Set(['brass', 'pen', 'album', 'cymbal', 'blanket', 'poppy', 'garden', 'marina'])
 const PATIENCE = [400, 600, 1000]
@@ -46,23 +47,33 @@ function createLimit({ burst, perSecond }) {
   }
 }
 
-// Kept on disk, because a restart must not hand out a fresh day of paid minutes.
+// Kept on disk, because a restart must not hand out a fresh day of paid minutes. Counted in
+// memory, so a full disk or a damaged file never stops an interview from being ended.
 function createBudget(file, limitMs) {
   const today = () => new Date().toISOString().slice(0, 10)
-  function read() {
-    try {
-      const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
-      return saved.day === today() ? saved.ms : 0
-    } catch (error) {
-      if (error.code === 'ENOENT') return 0
-      throw error
-    }
+  const logProblem = (error) => console.error('[interview] usage file:', error.code ?? error.name)
+  let used = { day: today(), ms: 0 }
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (saved.day === today() && Number.isFinite(saved.ms)) used = saved
+  } catch (error) {
+    if (error.code !== 'ENOENT') logProblem(error)
+  }
+  const now = () => {
+    if (used.day !== today()) used = { day: today(), ms: 0 }
+    return used
   }
   return {
-    left: () => limitMs - read(),
+    left: () => limitMs - now().ms,
     spend(ms) {
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, JSON.stringify({ day: today(), ms: read() + ms }))
+      now().ms += ms
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(`${file}.new`, JSON.stringify(used))
+        fs.renameSync(`${file}.new`, file)
+      } catch (error) {
+        logProblem(error)
+      }
     },
   }
 }
@@ -153,6 +164,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         const before = socket
         socket = next
         people.set(next, interview)
+        unlocked.add(next) // the id is as secret as the code
         if (before) {
           people.delete(before)
           before.close()
@@ -189,8 +201,10 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
 
   const unlocked = new WeakSet() // sockets that gave the right code
   const checking = new WeakSet()
+  const mayGuess = createLimit(GUESSES)
   async function unlock(ws, code) {
     if (checking.has(ws)) return
+    if (!mayGuess()) return fail(ws, 'Too many codes were tried just now. Wait a few seconds, then try again.', 'wait')
     if (crypto.timingSafeEqual(digest(code), digest(env.AI_ACCESS_CODE))) {
       unlocked.add(ws)
       ws.send(JSON.stringify({ type: 'unlocked' }))
@@ -220,7 +234,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     }
     const message = JSON.parse(data)
     if (!interview) {
-      if (message.type === 'unlock') unlock(ws, message.code)
+      if (message.type === 'unlock') unlock(ws, cut(message.code, 200))
       else if (message.type === 'start') start(ws, message)
       else if (message.type === 'back') {
         const known = running.get(message.id)

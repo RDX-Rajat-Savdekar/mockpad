@@ -69,7 +69,7 @@
 .iv-work > .iv-marked { flex: 1; min-height: 120px; }
 .iv-work > .iv-marked textarea { height: 100%; resize: none; }
 .iv-work > .iv-marked textarea, .iv-work > .iv-marked .iv-marks { padding: 14px; font: 13px/1.6 var(--font-code); }
-.iv-captions { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 5; width: min(720px, 100% - 80px); text-align: center; pointer-events: none; }
+.iv-captions { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 7; width: min(720px, 100% - 80px); text-align: center; pointer-events: none; }
 .iv-captions p { display: table; margin: 6px auto 0; padding: 6px 14px; border-radius: 8px; background: rgb(0 0 0 / .86); color: var(--text-strong); font-size: 17px; line-height: 1.4; }
 .iv-captions p[data-who='you'] { color: var(--role-interviewee); font-size: 15px; }
 
@@ -203,6 +203,7 @@
   .iv-work { flex: none; min-height: 62%; padding: 12px; }
   .iv-work > .iv-marked, .iv-editor, .iv-sketch { min-height: 240px; }
   .iv-board[data-place='beside'] { width: auto; border-top: 1px solid var(--border-subtle); border-left: 0; }
+  .iv-board[data-place='under'] { display: flex; height: auto; }
   .iv-board[data-place='float'] { right: 12px; width: calc(100vw - 24px); }
   .iv-room aside { width: auto; height: 60%; border-top: 1px solid var(--border-subtle); border-left: 0; }
   .iv-help { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }

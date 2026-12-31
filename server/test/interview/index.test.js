@@ -179,3 +179,55 @@ test('pressing without end does not open connections without end', async (t) => 
   assert.ok(lines.reduce((n, line) => n + line.heard, 0) <= 110)
   assert.equal(p.ws.readyState, WebSocket.OPEN)
 })
+
+test('a damaged usage file or a full disk does not keep a paid line open', async (t) => {
+  const { interviews, page, lines, dataDir } = await setUp(t, { backMs: 60, tickMs: 20 })
+  const p = await page()
+  p.send(START)
+  await p.next('started')
+  await wait(30)
+  fs.rmSync(dataDir, { recursive: true })
+  fs.writeFileSync(dataDir, 'not a folder')
+  await wait(50)
+  p.ws.terminate()
+  await wait(40)
+  assert.equal(lines[0].closed, true)
+  await wait(80)
+  assert.equal(interviews.live(), 0)
+  fs.rmSync(dataDir)
+
+  const damaged = fs.mkdtempSync(path.join(os.tmpdir(), 'mockpad-interview-'))
+  fs.writeFileSync(path.join(damaged, 'interview-usage.json'), '{"day":')
+  const next = await setUp(t, { dataDir: damaged })
+  const q = await next.page()
+  q.send(START)
+  await q.next('started')
+})
+
+test('after coming back on a new socket, the next interview needs no code', async (t) => {
+  const { page } = await setUp(t)
+  const p = await page()
+  p.send(START)
+  const { id } = await p.next('started')
+  p.ws.terminate()
+  const q = await page(undefined, null)
+  q.send({ type: 'back', id })
+  await q.next('started')
+  q.send({ type: 'end' })
+  await q.next('ended')
+  q.send(START)
+  await q.next('started')
+})
+
+test('guessing codes over many sockets is slowed down too', async (t) => {
+  const { page } = await setUp(t)
+  const reasons = []
+  for (let i = 0; i < 24; i += 1) {
+    const p = await page(undefined, null)
+    p.send({ type: 'unlock', code: i ? `guess-${i}` : { toString: 1 } })
+    if (i >= 20) reasons.push((await p.next('error')).reason)
+    p.ws.close()
+    await p.closed
+  }
+  assert.deepEqual(new Set(reasons), new Set(['wait']))
+})
