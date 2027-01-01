@@ -110,7 +110,11 @@ test('a long whole room comes back complete, as one change', async () => {
 })
 
 test('a room that is too large is refused, is not opened blank, and stops nobody else', async () => {
-  await seed({ huge: { updates: changes(300, 'x'.repeat(1000)) } })
+  const doc = new Y.Doc()
+  const updates = []
+  doc.on('update', (u) => updates.push(u))
+  for (let i = 0; i < 300; i++) doc.getMap('shared').set(`note${i}`, 'x'.repeat(1000))
+  await seed({ huge: { updates } })
   await start({ MAX_ROOM_BYTES: '100000' })
   for (let i = 0; i < 2; i++) {
     const [code] = await once(new WebSocket(`ws://localhost:${PORT}/huge`), 'close')
@@ -120,6 +124,31 @@ test('a room that is too large is refused, is not opened blank, and stops nobody
   leave()
   await wait(200)
   assert.equal((await (await fetch(`${BASE}/health`)).json()).rooms, 0)
+})
+
+test('a busy drawing is never too large because of what it replaced', async () => {
+  const ldb = new LeveldbPersistence(path.join(cwd, 'storage'))
+  const store = createRoomStore(ldb, { maxBytes: 100000 })
+  for (const update of changes(600, 'x'.repeat(1000))) await store.add('busy', update) // 600 KB for 1 KB
+  const opened = new Y.Doc()
+  await store.load('busy', opened)
+  assert.ok(opened.getMap('shared').get('notes').endsWith('x599'))
+  assert.ok(Y.encodeStateAsUpdate(opened).length < 5000)
+  await ldb.destroy()
+})
+
+test('changes stored in the wrong order still come together', async () => {
+  const doc = new Y.Doc()
+  const updates = []
+  doc.on('update', (u) => updates.push(u))
+  for (let i = 0; i < 500; i++) doc.getText('monaco').insert(i % 7, String(i))
+  doc.getText('monaco').delete(3, 40)
+  await seed({ mixed: { updates: [...updates.slice(1), updates[0]] } })
+  const ldb = new LeveldbPersistence(path.join(cwd, 'storage'))
+  const opened = new Y.Doc()
+  await createRoomStore(ldb, { maxBytes: 1e7 }).load('mixed', opened)
+  assert.equal(opened.getText('monaco').toString(), doc.getText('monaco').toString())
+  await ldb.destroy()
 })
 
 test('a frozen process is ended and the next start knows', async () => {

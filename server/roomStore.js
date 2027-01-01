@@ -6,21 +6,6 @@ const breathe = () => new Promise((resolve) => setImmediate(resolve))
 
 class RoomTooLarge extends Error {}
 
-// Merging many changes at a time takes seconds where applying them one by one took hours,
-// and everybody else's rooms get a turn in between.
-async function mergeAll(updates) {
-  let list = updates
-  while (list.length > 1) {
-    const next = []
-    for (let i = 0; i < list.length; i += MERGE_AT_ONCE) {
-      next.push(Y.mergeUpdates(list.slice(i, i + MERGE_AT_ONCE)))
-      await breathe()
-    }
-    list = next
-  }
-  return list[0]
-}
-
 // Changes that build on one that is missing. Nobody can see them, yet Yjs merges them
 // again with every later change. Whoever still has the missing one sends them again.
 function dropWaiting(doc) {
@@ -42,25 +27,55 @@ function createRoomStore(ldb, { maxBytes }) {
     return result
   }
 
-  async function read(db, name) {
-    const updates = []
-    let bytes = 0
+  // Applying changes to a document is what makes it forget overwritten contents: dragging
+  // shapes for 20 seconds stores 12 MB for a drawing of 0.4 MB. So the size that counts is
+  // the document's, never that of the stored changes.
+  async function read(db, name, doc) {
+    let count = 0
     let last = -1
-    for await (const [key, update] of db.iterator({ ...KEYS(name), keys: true, values: true })) {
-      bytes += update.length
-      if (bytes > maxBytes) throw new RoomTooLarge(`room is over ${maxBytes} bytes`)
-      updates.push(update)
-      last = key[3]
+    let unmeasured = 0
+    let batch = []
+    let waiting = [] // set aside, because Yjs merges them again with every change it applies
+    let waitingBytes = 0
+
+    async function applyBatch() {
+      Y.applyUpdate(doc, Y.mergeUpdates(batch))
+      batch = []
+      const { pendingStructs, pendingDs } = doc.store
+      for (const update of [pendingStructs?.update, pendingDs]) {
+        if (!update) continue
+        waiting.push(update)
+        waitingBytes += update.length
+      }
+      dropWaiting(doc)
+      if (waitingBytes > maxBytes) { // far beyond what a healthy room ever has
+        waiting = []
+        waitingBytes = 0
+      }
+      if (unmeasured > maxBytes) measure()
+      await breathe()
     }
-    return { updates, last }
+    function measure() {
+      unmeasured = 0
+      if (Y.encodeStateAsUpdate(doc).length > maxBytes) throw new RoomTooLarge(`room is over ${maxBytes} bytes`)
+    }
+
+    for await (const [key, update] of db.iterator({ ...KEYS(name), keys: true, values: true })) {
+      count++
+      last = key[3]
+      unmeasured += update.length
+      batch.push(update)
+      if (batch.length === MERGE_AT_ONCE) await applyBatch()
+    }
+    if (batch.length) await applyBatch()
+    if (waiting.length) Y.applyUpdateV2(doc, Y.mergeUpdatesV2(waiting))
+    return { count, last, waited: waiting.length > 0 }
   }
 
   async function tidy(db, name, doc) {
-    const { updates, last } = await read(db, name)
-    if (!updates.length) return
-    Y.applyUpdate(doc, await mergeAll(updates))
-    const waiting = dropWaiting(doc)
-    if (updates.length === 1 && !waiting) return
+    const { count, last, waited } = await read(db, name, doc)
+    dropWaiting(doc)
+    if (!count || (count === 1 && !waited)) return
     await db.put(['v1', name, 'update', last + 1], Buffer.from(Y.encodeStateAsUpdate(doc)))
     await db.clear({ gte: ['v1', name, 'update', 0], lt: ['v1', name, 'update', last + 1] })
   }
