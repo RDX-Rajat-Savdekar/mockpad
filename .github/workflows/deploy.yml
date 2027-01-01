@@ -25,7 +25,10 @@ jobs:
           script: |
             set -e
             cd /root/mockpad
-            git pull origin main
+            # Not a pull: this also works after commits on main were rewritten. --keep stops
+            # instead of overwriting a file that was edited on the server.
+            git fetch origin main
+            git reset --keep FETCH_HEAD
             cd server
             npm ci --prefer-offline
             # Use ecosystem so memory restart + heap limits stick across deploys
