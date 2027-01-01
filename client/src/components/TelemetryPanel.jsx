@@ -36,7 +36,7 @@ const PAGES = { home: 'Homepage', room: 'Room', interview: 'AI interview', stori
 const CLICKS = {
   create_room: 'Create room', join_room: 'Join room', ai_round: 'AI interview round on the homepage', round_card: 'Turned over a round card', start_round: 'Started a round card',
   video: 'Interview Labs video', qbank: 'QBank link', run_code: 'Run code', copy_link: 'Copy room link', start_interview: 'Start AI interview', browse_qbank: 'Browse QBank',
-  hint: 'Hint', pause_and_ask: 'Pause and ask', draw_this: 'Draw this', end_interview: 'End AI interview', save_pdf: 'Save as PDF',
+  hint: 'Hint', pause_and_ask: 'Pause and ask', draw_this: 'Draw this', end_interview: 'End AI interview', save_pdf: 'Save as PDF', view: 'View menu', tour_skip: 'Skipped the tour', tour_done: 'Finished the tour',
 }
 const TIME_STEP_S = 10
 

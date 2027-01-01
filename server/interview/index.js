@@ -127,6 +127,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       paidUntil = now
     }
     const tick = setInterval(() => {
+      socket?.ping() // a quiet connection would be closed on the way
       pay()
       if (budget.left() <= 0) end('Today’s interview minutes are used up. More are available tomorrow (UTC).')
       else if (paidMs > MAX_MS) end(`The interview reached its ${MAX_MS / MINUTE} minute limit.`)
@@ -186,7 +187,6 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         pay()
         const before = socket
         socket = next
-        talk.setAway(false)
         people.set(next, interview)
         unlocked.add(next) // the id is as secret as the code
         if (before) {
@@ -195,7 +195,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
           talk.park()
         }
         send({ type: 'started', id })
-        talk.reconnect()
+        talk.rejoin()
       },
     }
     running.set(id, interview)
@@ -274,17 +274,9 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       ws.send(JSON.stringify({ type: 'notice', text: 'That was a lot at once. Wait a few seconds, then press it again.' }))
       return
     }
-    // Doing anything brings the interviewer back.
-    if (talk.resting() && ['pad', 'notes', 'drawing', 'show', 'press'].includes(message.type)) {
-      interview.pay()
-      talk.wake()
-      if (message.type === 'press') return
-    }
+    if (talk.resting()) interview.pay() // the next message may open the paid connection again
     switch (message.type) {
-      case 'away':
-        interview.pay()
-        talk.setAway(message.on === true)
-        break
+      case 'away': talk.setAway(message.on === true); break
       case 'pad': talk.type(message.text ?? ''); break
       case 'notes': talk.write(message.text ?? ''); break
       case 'drawing': talk.draws(message.drawing); break
@@ -294,10 +286,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       case 'press': talk.press(message.name); break
       case 'pause': talk.pause(message.name); break
       case 'resume': talk.resume(message.again === true); break
-      case 'reconnect':
-        interview.pay()
-        talk.reconnect()
-        break
+      case 'reconnect': talk.reconnect(); break
       case 'end': interview.end(); break
     }
   }

@@ -294,3 +294,44 @@ test('behind another tab it hangs up sooner, and typing keeps it open', async (t
   await wait(120)
   assert.equal(lines[0].closed, true)
 })
+
+test('losing the connection again and again does not keep a forgotten interview alive', async (t) => {
+  const { page, lines, interviews } = await setUp(t, { restMs: 60, idleMs: 400, tickMs: 10 })
+  const first = await page()
+  first.send(START)
+  const { id } = await first.next('started')
+  await wait(100)
+  assert.equal(lines.length, 1)
+  for (let i = 0, last = first; i < 3; i += 1) {
+    last.ws.terminate()
+    last = await page()
+    last.send({ type: 'back', id })
+    await last.next('started')
+    for (const again of [{ type: 'pad', text: '' }, { type: 'notes', text: '' }, { type: 'drawing', drawing: { boxes: [], arrows: [] } }, { type: 'away', on: true }]) last.send(again)
+    await wait(60)
+    assert.equal(last.got.findLast((m) => m.type === 'state').state, 'resting')
+  }
+  assert.equal(lines.length, 1)
+  await wait(250)
+  assert.equal(interviews.live(), 0)
+})
+
+test('a long reply is heard to its end, and a quiet pause is not paid for when the helper is asked', async (t) => {
+  const { page, lines, dataDir } = await setUp(t, { restMs: 60, tickMs: 10 })
+  const p = await page()
+  p.send(START)
+  await p.next('started')
+  await wait(20)
+  lines[0].on.speaking()
+  lines[0].on.audio('A'.repeat(64 * 300)) // 300 ms
+  await wait(200)
+  assert.equal(lines[0].closed, false)
+  await wait(250)
+  assert.equal(lines[0].closed, true)
+  const spent = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'interview-usage.json'), 'utf8')).ms
+  const paid = spent()
+  await wait(100)
+  p.send({ type: 'pause' })
+  await wait(5)
+  assert.ok(spent() - paid < 50)
+})
