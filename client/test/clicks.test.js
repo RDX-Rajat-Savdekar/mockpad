@@ -8,7 +8,7 @@ test('every button that is counted is known to the server and has a name on the 
   const src = new URL('../src/', import.meta.url)
   const names = new Set(fs.readdirSync(src, { recursive: true }).filter((file) => file.endsWith('.jsx'))
     .flatMap((file) => [...fs.readFileSync(new URL(file, src), 'utf8').matchAll(/data-click="(\w+)"/g)].map((m) => m[1])))
-  assert.equal(names.size, 18)
+  assert.equal(names.size, 19)
   const server = read('../../server/telemetry.js')
   const admin = read('../src/components/TelemetryPanel.jsx')
   for (const name of names) {
