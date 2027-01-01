@@ -102,7 +102,7 @@ export default function Report({ report, onLeave }) {
     <div className="iv-report">
       <div className="iv-report-bar">
         <button type="button" onClick={onLeave}>Start another</button>
-        <button type="button" className="iv-main" disabled={waiting} onClick={save}>{waiting ? 'Writing the review…' : 'Save as PDF'}</button>
+        <button type="button" data-click="save_pdf" className="iv-main" disabled={waiting} onClick={save}>{waiting ? 'Writing the review…' : 'Save as PDF'}</button>
       </div>
       <article>
         <header>

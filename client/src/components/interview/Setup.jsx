@@ -131,7 +131,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
               <option value={OWN}>Write my own</option>
             </select>
           </label>
-          <button type="button" onClick={() => setBrowsing(true)}>Browse QBank</button>
+          <button type="button" data-click="browse_qbank" onClick={() => setBrowsing(true)}>Browse QBank</button>
         </div>
         {pick === QBANK && (
           <section className="iv-found" aria-label="Your question from QBank">
@@ -154,7 +154,7 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
           <CallFields settings={settings} onChange={onSettings} />
           <ViewFields settings={settings} onChange={onSettings} />
         </details>
-        <button className="iv-main" disabled={busy || loading}>{busy || loading ? 'Starting…' : 'Start talking'}</button>
+        <button className="iv-main" data-click="start_interview" disabled={busy || loading}>{busy || loading ? 'Starting…' : 'Start talking'}</button>
         {problem && <p role="alert" className="iv-problem">{problem}</p>}
         <p className="iv-quiet">Headphones work best. What you say, type and draw goes to Meta’s AI service. MockPad keeps none of it on its server; your report stays in this browser.</p>
       </form>

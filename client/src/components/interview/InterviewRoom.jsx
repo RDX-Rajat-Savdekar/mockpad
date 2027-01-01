@@ -121,7 +121,7 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
         <h1>{round.label}</h1>
         <Clock call={call} />
         <ViewMenu settings={settings} onChange={changeSettings} />
-        <button type="button" onClick={call.end}>End</button>
+        <button type="button" data-click="end_interview" onClick={call.end}>End</button>
       </header>
       {state.state === 'lost' && (
         <p role="alert" className="iv-notice">The voice connection could not be brought back. What was said is still here. <button type="button" onClick={call.reconnect}>Try again</button></p>
@@ -161,8 +161,8 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
         <Assistant state={state.state} muted={state.muted} />
         <button type="button" aria-pressed={state.muted} onClick={() => call.mute(!state.muted)}>{state.muted ? 'Unmute' : 'Mute'}</button>
         <button type="button" onClick={() => call.press('repeat')}>Repeat</button>
-        <button type="button" onClick={() => call.press('hint')}>Hint</button>
-        <button type="button" className="iv-main" onClick={call.pause}>Pause and ask</button>
+        <button type="button" data-click="hint" onClick={() => call.press('hint')}>Hint</button>
+        <button type="button" data-click="pause_and_ask" className="iv-main" onClick={call.pause}>Pause and ask</button>
       </footer>
       {settings.hops && mode === 'interview' && <HoppingBubble state={state.state} />}
       {mode === 'help' && <HelpDialog state={state} settings={settings} call={call} />}

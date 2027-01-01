@@ -61,7 +61,7 @@ export default function RoundCards({ onStart }) {
           >
             <div className="round-tilt">
               <div className="round-flip">
-                <button className="round-face" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setPicked(round.id)}>
+                <button className="round-face" data-click="round_card" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setPicked(round.id)}>
                   <span className="round-suit" aria-hidden="true">{suit}</span>
                   <strong>{round.label}</strong>
                   <span className="round-pip" aria-hidden="true">{suit}</span>
@@ -71,7 +71,7 @@ export default function RoundCards({ onStart }) {
                   <div>
                     <strong>{round.label}</strong>
                     <p>{round.about}.</p>
-                    <button ref={open ? startRef : null} className="round-start" aria-label={`Start ${round.label}`} onClick={() => onStart(round)}>
+                    <button ref={open ? startRef : null} className="round-start" data-click="start_round" aria-label={`Start ${round.label}`} onClick={() => onStart(round)}>
                       Start, {round.minutes} min
                     </button>
                     <button className="round-return" onClick={putBack}>Put back</button>

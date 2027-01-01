@@ -17,7 +17,7 @@ export default function TitleBar({ sharedMap, project, people, menu, linkCopied,
       <h1 className="room-title" title={title}>{title}</h1>
       {people}
       <Timer sharedMap={sharedMap} />
-      <button className="button copy-link" onClick={onCopyLink} title="Copy the link to this room">
+      <button className="button copy-link" data-click="copy_link" onClick={onCopyLink} title="Copy the link to this room">
         <Icon name="link" size={14} /><span aria-live="polite">{linkCopied ? 'Copied' : 'Copy link'}</span>
       </button>
       {menu}

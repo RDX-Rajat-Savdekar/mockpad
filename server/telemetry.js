@@ -13,9 +13,15 @@ const MAX_CLIENT_EVENTS_PER_MIN = 600
 const BUCKETS_MS = [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000]
 
 // The endpoint is public, so browsers may only report these names.
+const PAGES = ['home', 'room', 'interview', 'stories', 'history', 'videos']
 const CLIENT_COUNTS = new Set([
   'app_load', 'run_ok', 'run_unavailable', 'room_sync_timeout', 'visitor', 'visitor_new',
-  ...['home', 'room', 'interview', 'stories', 'history', 'videos'].map((page) => `page_${page}`),
+  ...PAGES.map((page) => `page_${page}`),
+  ...PAGES.map((page) => `time_${page}`), // each is 10 seconds
+  ...[
+    'create_room', 'join_room', 'ai_round', 'round_card', 'start_round', 'video', 'qbank', 'run_code', 'copy_link',
+    'start_interview', 'browse_qbank', 'hint', 'pause_and_ask', 'draw_this', 'end_interview', 'save_pdf',
+  ].map((button) => `click_${button}`),
   ...['direct', 'google', 'github', 'linkedin', 'social', 'other'].map((source) => `from_${source}`),
 ])
 const CLIENT_TIMINGS = new Set([
