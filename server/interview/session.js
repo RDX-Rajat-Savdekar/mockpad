@@ -4,6 +4,7 @@ const { NOTICE_MS, holdMs } = require('./pace')
 const { ASK, ROUNDS, TELL, helper, interviewer } = require('./prompts')
 
 const SILENCE_MS = 75_000
+const BASE64_PER_MS = 64 // 24 kHz, 16-bit sound
 const TYPING_MS = 1500 // wait for a pause in typing before replying
 const MAX_WAIT_MS = 8000
 const CUT_IN_MS = 1200 // talked over this soon, the reply came too early
@@ -31,6 +32,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   let signAt = Date.now() // when the person last did anything
   let checkedIn = false
   let away = false // the page is hidden behind another tab
+  let heardUntil = 0 // when the last of the reply will have been heard
   let resting = false // nobody was there, so the paid connection is closed until they are
   let notes = startNotes
   let drawing = { boxes: [], arrows: [] }
@@ -277,6 +279,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
         })),
         audio: live(play((audio) => {
           activeAt = Date.now() + 4000
+          heardUntil = Math.max(heardUntil, Date.now()) + audio.length / BASE64_PER_MS
           send({ type: 'audio', audio })
         })),
         done: live(play((status) => {
@@ -349,6 +352,13 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   }
   const wake = () => resting && reconnect(TELL.awake)
 
+  // The person did something. The page also sends things again by itself, which says nothing.
+  function didSomething() {
+    typedAt = signAt = Date.now()
+    checkedIn = false
+    wake()
+  }
+
   const silence = setInterval(() => {
     if (ended || mode !== 'interview' || checkedIn || !runningSince) return
     if (Date.now() - Math.max(activeAt, typedAt) < silenceMs) return
@@ -361,19 +371,22 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   return {
     hear: (pcm) => line?.hear(pcm),
     type(text) {
-      pad = String(text).slice(0, MAX_PAD)
-      typedAt = signAt = Date.now()
-      checkedIn = false
+      const next = String(text).slice(0, MAX_PAD)
+      if (next === pad) return
+      pad = next
+      didSomething()
     },
     write(text) {
-      notes = String(text).slice(0, 4000)
-      typedAt = signAt = Date.now()
-      checkedIn = false
+      const next = String(text).slice(0, 4000)
+      if (next === notes) return
+      notes = next
+      didSomething()
     },
     draws(next) {
-      drawing = checkDrawing(next)
-      typedAt = signAt = Date.now()
-      checkedIn = false
+      const now = checkDrawing(next)
+      if (JSON.stringify(now) === JSON.stringify(drawing)) return
+      drawing = now
+      didSomething()
     },
     dismiss(text) { comments = comments.filter((c) => c.text !== text) },
     review: () => review({ key, round: roundId, question, guide, turns: turns.filter((t) => t.text), conversation: asText(turns), observed, pauses: pauses.length, pad, notes, drawing, signal: AbortSignal.timeout(50_000) }),
@@ -381,9 +394,11 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     // `request` is what the person asked for in words, or nothing for a diagram of the talk.
     show(request) {
       signAt = Date.now()
+      wake()
       drawNow(true, request)
     },
     press(name) {
+      if (resting) return wake()
       const text = mode === 'help' ? ASK[name] : TELL[name]
       if (!line || !text || !['hint', 'repeat', 'about', 'wrong', 'next', 'explain'].includes(name)) return
       signAt = Date.now()
@@ -393,7 +408,6 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
       tell(text)
     },
     rest,
-    wake,
     resting: () => resting,
     setAway(on) {
       away = on
@@ -432,11 +446,19 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     },
     // The page lost its own connection. Nothing is said to nobody meanwhile.
     park: leaveLine,
+    // On a new connection of the page. Somebody who was not there is not back because of that.
+    rejoin() {
+      send({ type: 'turns', turns, observed })
+      if (resting) return send({ type: 'state', mode, state: 'resting' })
+      const before = signAt
+      reconnect()
+      signAt = before
+    },
     reconnect() {
       if (resting) return wake()
       if (!line || !runningSince) reconnect()
     },
-    idleMs: () => Date.now() - signAt,
+    idleMs: () => Date.now() - Math.max(signAt, heardUntil),
     snapshot: () => ({ round: roundId, mode, turns, talk, pad, observed, pauses, ms: clock() }),
     drop: () => line?.drop(), // as a bad network would, to try reconnecting
     end() {

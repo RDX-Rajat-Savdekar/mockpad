@@ -38,5 +38,10 @@ export function cleanSettings(saved) {
   }))
 }
 
+// The tour of the buttons is shown before the first interview in a browser.
+const TOUR_KEY = 'mockpad-interview-tour-seen'
+export const wantsTour = () => readJson(TOUR_KEY).value !== true
+export const tourSeen = () => writeJson(TOUR_KEY, true)
+
 export const loadSettings = () => cleanSettings(readJson(KEY).value)
 export const saveSettings = (settings) => writeJson(KEY, settings)

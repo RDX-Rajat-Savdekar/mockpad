@@ -53,6 +53,7 @@ export function createInterviewCall() {
   let cardId = 0
   let timers = {}
   let disposed = false
+  let opening = null // what starts the interview, until the page is ready for it
   const listeners = new Set()
 
   function set(patch) {
@@ -170,6 +171,7 @@ export function createInterviewCall() {
     send({ type: 'pad', text: state.pad })
     send({ type: 'notes', text: state.notes })
     send({ type: 'drawing', drawing: boxes })
+    send({ type: 'away', on: document.hidden })
   }
 
   /* ── What was said and drawn ── */
@@ -332,16 +334,20 @@ export function createInterviewCall() {
         tries = 0
         boxes = { boxes: [], arrows: [] }
         set({ ...EMPTY, screen: 'room', busy: false, round, question, pad: question.starter ?? '', notes: round.notes ?? '', startedAt: Date.now(), report: null })
-        send({
+        opening = {
           type: 'start', round: round.id, question: question.text, starter: question.starter ?? '', guide: question.guide ?? '', notes: round.notes ?? '',
           voice: settings.voice, helperVoice: settings.helperVoice, patience: settings.patience, autoDraw: settings.autoDraw,
-        })
+        }
       }
       if (socket?.readyState === WebSocket.OPEN) go()
       else { // it was closed after waiting a while
         timers.unlocked = go
         connect()
       }
+    },
+    begin() {
+      if (opening) send(opening)
+      opening = null
     },
     end() {
       if (state.state === 'offline') finish('You ended it while the connection was lost.')
