@@ -28,8 +28,20 @@ export function getUsername() {
   return name
 }
 
+// The name somebody typed is remembered for their next room.
+const NAME_KEY = 'mockpad-name'
+export const savedName = () => readText(NAME_KEY) ?? ''
+
+// True once a name was typed, or made up, for this tab.
+export function hasUsername() {
+  try { return Boolean(sessionStorage.getItem('mockpad-username')) } catch { return true }
+}
+
+// An empty name keeps, or makes up, one.
 export function setUsername(name) {
-  sessionStorage.setItem('mockpad-username', name.trim() || getUsername())
+  const typed = name.trim()
+  if (typed) writeText(NAME_KEY, typed)
+  sessionStorage.setItem('mockpad-username', typed || getUsername())
 }
 
 // Deterministic hex color from userId — stable across renders

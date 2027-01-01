@@ -1,4 +1,4 @@
-const QBANK = 'https://rdx-rajat-savdekar.github.io/QBank/'
+import { QBANK } from '../data/qbankSite'
 
 const SECTIONS = [
   { name: 'Questions', path: 'questions', about: 'Browse by company, type and difficulty' },
