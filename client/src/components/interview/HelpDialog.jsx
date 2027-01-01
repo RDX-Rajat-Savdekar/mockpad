@@ -28,6 +28,9 @@ export default function HelpDialog({ state, settings, call }) {
         </div>
         <Assistant state={state.state} muted={state.muted} />
       </header>
+      {state.state === 'resting' && (
+        <p role="status" className="iv-notice">The helper hung up because it was quiet. <button type="button" onClick={call.reconnect}>Bring the helper back</button></p>
+      )}
       {state.notice && <p role="alert" className="iv-notice">{state.notice}</p>}
       <div className="iv-help-body">
         <Board place={inChat ? 'chat' : 'help'} cards={cards} drawing={state.drawing} notes={state.notes} comments={notes} call={call} />

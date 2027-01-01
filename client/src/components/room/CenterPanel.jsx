@@ -33,7 +33,7 @@ function RunActions({ room }) {
       {room.isRunning ? (
         <button className="button button-danger button-run" onClick={room.stop} title="Stop the run"><Icon name="stop" size={12} />Stop</button>
       ) : (
-        <button className="button button-main button-run" onClick={room.run} title={`Run the code (${room.shortcut('run')})`}>
+        <button className="button button-main button-run" data-click="run_code" onClick={room.run} title={`Run the code (${room.shortcut('run')})`}>
           <Icon name="play" size={12} />Run
         </button>
       )}

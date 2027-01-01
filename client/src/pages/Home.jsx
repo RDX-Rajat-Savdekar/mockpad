@@ -102,7 +102,7 @@ export default function Home() {
               onChange={(e) => { setName(e.target.value); setError(null) }}
               maxLength={40}
             />
-            <button type="submit" className="home-create">Create room</button>
+            <button type="submit" className="home-create" data-click="create_room">Create room</button>
             {errorFor('name')}
           </form>
           <form onSubmit={handleJoin} noValidate className="home-row">
@@ -115,7 +115,7 @@ export default function Home() {
               autoCapitalize="none"
               spellCheck={false}
             />
-            <button type="submit" className="home-join">Join room</button>
+            <button type="submit" className="home-join" data-click="join_room">Join room</button>
             {errorFor('room')}
           </form>
         </section>
@@ -123,7 +123,7 @@ export default function Home() {
         <section>
           <h2>Practise alone, with the AI interviewer</h2>
           <p className="home-hint">Talk out loud while it reads what you type and draw. Needs an access code.</p>
-          <nav aria-label="AI interview" className="home-solo">
+          <nav aria-label="AI interview" className="home-solo" data-click="ai_round">
             {INTERVIEW_ROUNDS.map(({ id, label }) => <Link key={id} to={`/interview?round=${id}`}>{label}</Link>)}
           </nav>
         </section>
@@ -134,13 +134,13 @@ export default function Home() {
           <RoundCards onStart={(round) => enterRoom(roundPath(generateRoomId(), round))} />
         </section>
 
-        <section>
+        <section data-click="video">
           <h2>Interview Labs videos</h2>
           <VideoList videos={VIDEOS.slice(0, 3)} />
           <p className="home-more"><Link to="/videos">All {VIDEOS.length} videos</Link></p>
         </section>
 
-        <section>
+        <section data-click="qbank">
           <h2>QBank</h2>
           <QBankLinks />
         </section>
