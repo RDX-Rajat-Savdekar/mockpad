@@ -266,6 +266,7 @@ test('a quiet interview hangs up, costs nothing, and goes on when the person doe
   assert.equal(lines.length, 1)
   for (const act of [{ type: 'pad', text: 'x = 1' }, { type: 'reconnect' }, { type: 'press', name: 'hint' }, { type: 'away', on: false }]) {
     const before = lines.length
+    if (act.type === 'away') p.send({ type: 'away', on: true })
     p.send(act)
     await state(p, 'connecting')
     assert.equal(lines.length, before + 1)
@@ -307,7 +308,7 @@ test('losing the connection again and again does not keep a forgotten interview 
     last = await page()
     last.send({ type: 'back', id })
     await last.next('started')
-    for (const again of [{ type: 'pad', text: '' }, { type: 'notes', text: '' }, { type: 'drawing', drawing: { boxes: [], arrows: [] } }, { type: 'away', on: true }]) last.send(again)
+    for (const again of [{ type: 'pad', text: '' }, { type: 'notes', text: '' }, { type: 'drawing', drawing: { boxes: [], arrows: [] } }, { type: 'away', on: false }]) last.send(again)
     await wait(60)
     assert.equal(last.got.findLast((m) => m.type === 'state').state, 'resting')
   }

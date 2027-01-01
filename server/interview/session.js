@@ -410,8 +410,9 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     rest,
     resting: () => resting,
     setAway(on) {
+      const back = away && !on // the page also says it again after a lost connection
       away = on
-      if (!on) wake()
+      if (back) wake()
     },
     isAway: () => away,
     pause(name) {
