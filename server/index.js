@@ -5,6 +5,8 @@ const { setupWSConnection, setPersistence, getYDoc, docs } = require('y-websocke
 const { LeveldbPersistence } = require('y-leveldb')
 const Y = require('yjs')
 const { createRoomSessions } = require('./roomSessions')
+const { createRoomStore, dropWaiting, RoomTooLarge } = require('./roomStore')
+const { startWatchdog } = require('./watchdog')
 const { createTelemetry } = require('./telemetry')
 const { createAi } = require('./ai')
 const { createEndedRooms } = require('./endedRooms')
@@ -20,11 +22,15 @@ const MAX_TOTAL_CONN = 80
 const HEAP_WARN_MB = 120
 const HEAP_CHECK_MS = 30 * 1000
 const SWEEP_MS = Number(process.env.SWEEP_MS) || 60 * 1000
+const MAX_ROOM_BYTES = Number(process.env.MAX_ROOM_BYTES) || 10 * 1024 * 1024 // without what was overwritten; a larger one is not opened
+const MAX_WAITING_BYTES = 256 * 1024 // changes that build on a missing one
+const STUCK_MS = Number(process.env.STUCK_MS) || 30 * 1000 // frozen this long → started again
 const MAX_TELEMETRY_BYTES = 16 * 1024
 const MAX_END_ROOM_BYTES = 4 * 1024
 const REJOIN_BLOCK_MS = Number(process.env.REJOIN_BLOCK_MS) || 15 * 1000 // nobody can reopen a room this soon
 
 const ldb = new LeveldbPersistence('./storage')
+const store = createRoomStore(ldb, { maxBytes: MAX_ROOM_BYTES })
 const DATA_DIR = process.env.TELEMETRY_DIR || './telemetry-data'
 const telemetry = createTelemetry(DATA_DIR)
 const voice = createVoice({ dataDir: DATA_DIR })
@@ -38,6 +44,7 @@ const compactTimers = new Map()
 const roomOpenedAt = new Map() // rooms in memory only
 const roomUsedAt = new Map() // rooms in memory only; the stored ones have it in LevelDB
 const terminatedRooms = new Set()
+const missedUpdate = new Set() // rooms with a change that could not be stored
 const clearing = new Set() // unused rooms being deleted right now
 const endedRooms = createEndedRooms(path.join(DATA_DIR, 'ended-rooms.json'))
 
@@ -58,7 +65,7 @@ function scheduleCompact(docName) {
   const timer = setTimeout(() => {
     compactTimers.delete(docName)
     storeUsedAt(docName)
-    ldb.flushDocument(docName).catch((err) => {
+    store.compact(docName).catch((err) => {
       telemetry.error('server', 'PersistFlushFailed', 'scheduleCompact')
       console.error(`[persist] flush failed for ${docName}:`, err.message)
     })
@@ -87,6 +94,7 @@ async function deleteRoom(roomName, reason, { ended = false } = {}) {
   roomSessions.finish(roomName, docs.get(roomName))
   clearTimeout(compactTimers.get(roomName))
   compactTimers.delete(roomName)
+  missedUpdate.delete(roomName)
   roomOpenedAt.delete(roomName)
   roomUsedAt.delete(roomName)
   ai.forgetRoom(roomName)
@@ -108,9 +116,6 @@ async function deleteRoom(roomName, reason, { ended = false } = {}) {
   }
 
   try {
-    await ldb.flushDocument(roomName)
-  } catch { /* may not exist */ }
-  try {
     await ldb.clearDocument(roomName)
   } catch (err) {
     console.error(`[cleanup] clearDocument failed for ${roomName}:`, err.message)
@@ -129,11 +134,13 @@ function onRoomEmpty(roomName) {
 async function loadRoom(docName, ydoc) {
   const startedAt = performance.now()
   try {
-    const persisted = await ldb.getYDoc(docName)
-    Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(persisted))
+    await store.load(docName, ydoc)
   } catch (err) {
-    telemetry.error('server', 'RoomLoadFailed', 'loadRoom')
-    console.error(`[persist] load failed for ${docName}:`, err.message)
+    telemetry.error('server', err instanceof RoomTooLarge ? 'RoomTooLarge' : 'RoomLoadFailed', 'loadRoom')
+    // Opened blank, it would be stored that way. The next person to come tries again.
+    if (docs.get(docName) === ydoc) docs.delete(docName)
+    ydoc.destroy()
+    throw err
   }
   telemetry.timing('room_load', performance.now() - startedAt)
   // Someone is back, which has to count even if the server stops before they leave.
@@ -141,9 +148,12 @@ async function loadRoom(docName, ydoc) {
 
   ydoc.on('update', (update) => {
     roomUsedAt.set(docName, Date.now())
-    ldb.storeUpdate(docName, update).catch((err) => {
+    // Later changes are unreadable without this one, so after a failure all of it is stored.
+    const whole = missedUpdate.delete(docName) ? Y.encodeStateAsUpdate(ydoc) : update
+    store.add(docName, whole).catch((err) => {
+      missedUpdate.add(docName)
       telemetry.error('server', 'PersistUpdateFailed', 'loadRoom')
-      console.error(`[persist] storeUpdate failed for ${docName}:`, err.message)
+      console.error(`[persist] could not store a change in ${docName}:`, err.message)
     })
     scheduleCompact(docName)
   })
@@ -174,7 +184,10 @@ setPersistence({
     clearTimeout(compactTimers.get(docName))
     compactTimers.delete(docName)
     if (ydoc.store.clients.size) storeUsedAt(docName)
-    try { await ldb.flushDocument(docName) } catch { /* ignore */ }
+    try {
+      if (missedUpdate.delete(docName)) await store.add(docName, Y.encodeStateAsUpdate(ydoc))
+      await store.compact(docName)
+    } catch { /* the changes are still stored one by one */ }
   },
 })
 
@@ -366,7 +379,9 @@ wss.on('connection', (ws, req) => {
     .catch((err) => {
       telemetry.error('server', 'RoomOpenFailed', 'openRoom')
       console.error(`[ws] setup failed for ${roomName}:`, err.message)
-      ws.close(1011, 'room failed to open')
+      // 1009 makes the page say so and stop trying.
+      if (err instanceof RoomTooLarge) ws.close(1009, 'room too large')
+      else ws.close(1011, 'room failed to open')
     })
     .finally(() => ws.resume())
 
@@ -418,6 +433,11 @@ function sweepStored() {
 sweepStored()
 
 setInterval(() => {
+  for (const [name, doc] of docs.entries()) {
+    if ((doc.store.pendingStructs?.update.length ?? 0) < MAX_WAITING_BYTES) continue
+    console.warn(`[room] dropped ${dropWaiting(doc)} unreadable bytes in ${name}`)
+    telemetry.error('server', 'RoomIncomplete', 'dropWaiting')
+  }
   const mem = process.memoryUsage()
   const heapMb = Math.round(mem.heapUsed / 1024 / 1024)
   if (heapMb < HEAP_WARN_MB) return
@@ -443,6 +463,15 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     process.exit(0)
   })
 }
+
+startWatchdog({
+  stuckMs: STUCK_MS,
+  noteFile: path.join(DATA_DIR, 'frozen.txt'),
+  onFrozen: () => {
+    telemetry.error('server', 'Frozen', 'watchdog')
+    console.error('[watchdog] the server froze and was started again')
+  },
+})
 
 const PORT = process.env.PORT || 1234
 server.listen(PORT, () => {

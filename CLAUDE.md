@@ -61,3 +61,6 @@ Python (Pyodide) and JavaScript run in the browser; Java and C++ go to the publi
 The site is `https://mockpad.rajatsavdekar.dev`; `server/origins.js` lists every address the server accepts. `utils/move.js` sends visitors of the old `mockpad-kappa.vercel.app` to the same page there, with what their browser had saved, and only while the new address answers. Do not replace it with a Vercel redirect: saved stories, sessions and reports would be left behind.
 
 `server/telemetry.js` keeps daily counters and one anonymous line per session (`roomSessions.js` for rooms, `onFinish` for AI interviews) in `server/telemetry-data/`, shown at `/admin`. Visitors are counted in their own browser, so no ID is ever sent. Never record room IDs, names or content, and never give Umami a full address.
+
+### Damaged and oversized rooms
+One process serves every room, so nothing may do long work on one room in one go. `server/roomStore.js` loads and tidies stored rooms in small batches; do not call y-leveldb's own `getYDoc` or `flushDocument`, which froze the server for hours on a damaged room. A room that cannot be read is refused, never opened blank. `server/watchdog.js` ends a frozen process so pm2 starts it again, and records `Frozen` in the telemetry errors.
