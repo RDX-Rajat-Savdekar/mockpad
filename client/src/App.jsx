@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import Home from './pages/Home'
 import Loading from './components/Loading'
+import NameGate from './components/NameGate'
+import { hasUsername } from './utils/roomId'
 import { trackPage } from './utils/telemetry'
 
 // The editor and whiteboard are large, so only the pages that use them load them.
@@ -13,7 +15,11 @@ const Interview = lazy(() => import('./pages/Interview'))
 const Videos = lazy(() => import('./pages/Videos'))
 
 // A new page for every room, so nothing of one room is left over in the next.
-const RoomPage = () => <Room key={useParams().roomId} />
+function RoomPage() {
+  const { roomId } = useParams()
+  const [named, setNamed] = useState(hasUsername)
+  return named ? <Room key={roomId} /> : <NameGate onDone={() => setNamed(true)} />
+}
 
 function PageViews() {
   const { pathname } = useLocation()
