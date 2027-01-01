@@ -54,6 +54,7 @@ export function createInterviewCall() {
   let timers = {}
   let disposed = false
   let opening = null // what starts the interview, until the page is ready for it
+  let begun = false // it is ready
   const listeners = new Set()
 
   function set(patch) {
@@ -107,7 +108,8 @@ export function createInterviewCall() {
           if (inRoom()) finish('The interviewer is not available any more.')
           else set({ screen: 'unavailable', busy: false })
           socket = null
-        } else if (inRoom()) send({ type: 'back', id: interviewId })
+        } else if (inRoom() && opening) send({ type: 'unlock', code }) // lost before it began
+        else if (inRoom()) send({ type: 'back', id: interviewId })
         else if (code) send({ type: 'unlock', code })
         else set({ screen: 'locked', busy: false })
         break
@@ -115,6 +117,11 @@ export function createInterviewCall() {
         keepCode(code)
         if (['checking', 'locked'].includes(state.screen)) set({ screen: 'setup', problem: '' })
         set({ busy: false })
+        if (inRoom() && opening) {
+          tries = 0
+          set({ state: 'connecting' })
+          if (begun) sendOpening()
+        }
         timers.unlocked?.()
         break
       case 'error':
@@ -164,6 +171,11 @@ export function createInterviewCall() {
       case 'ended': finish(message.message, true); break
       case 'review': settleReview(message.review, message.pictures); break
     }
+  }
+
+  function sendOpening() {
+    if (opening) send(opening)
+    opening = null
   }
 
   // After a lost connection the server may have missed the last things typed.
@@ -334,6 +346,7 @@ export function createInterviewCall() {
         tries = 0
         boxes = { boxes: [], arrows: [] }
         set({ ...EMPTY, screen: 'room', busy: false, round, question, pad: question.starter ?? '', notes: round.notes ?? '', startedAt: Date.now(), report: null })
+        begun = false
         opening = {
           type: 'start', round: round.id, question: question.text, starter: question.starter ?? '', guide: question.guide ?? '', notes: round.notes ?? '',
           voice: settings.voice, helperVoice: settings.helperVoice, patience: settings.patience, autoDraw: settings.autoDraw,
@@ -346,8 +359,8 @@ export function createInterviewCall() {
       }
     },
     begin() {
-      if (opening) send(opening)
-      opening = null
+      begun = true
+      if (state.state !== 'offline') sendOpening() // else once the connection is back
     },
     end() {
       if (state.state === 'offline') finish('You ended it while the connection was lost.')

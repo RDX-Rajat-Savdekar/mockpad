@@ -11,7 +11,7 @@ const STEPS = [
 const ROOM = 6 // around the button
 
 /** A quick walk past the buttons. Nothing that is clicked during it really happens. */
-export default function Tour({ onDone }) {
+export default function Tour({ again, onDone }) {
   const dialog = useRef(null)
   const next = useRef(null)
   const [at, setAt] = useState(0)
@@ -57,11 +57,11 @@ export default function Tour({ onDone }) {
       <div className="iv-tour-card" style={side}>
         <h2 id="iv-tour-title">{title}</h2>
         <p aria-live="polite">{about}</p>
-        <p className="iv-tour-hint">{last ? 'That is all. Your interviewer is waiting.' : 'Click the lit button to go on.'}</p>
+        <p className="iv-tour-hint">{last ? `That is all.${again ? '' : ' Your interviewer is waiting.'}` : 'Click the lit button to go on.'}</p>
         <footer>
           <span>{at + 1} of {STEPS.length}</span>
           {!last && <button type="button" data-click="tour_skip" onClick={onDone}>Skip</button>}
-          <button ref={next} type="button" className="iv-main" data-click={last ? 'tour_done' : undefined} onClick={goOn}>{last ? 'Start the interview' : 'Next'}</button>
+          <button ref={next} type="button" className="iv-main" data-click={last ? 'tour_done' : undefined} onClick={goOn}>{last ? (again ? 'Done' : 'Start the interview') : 'Next'}</button>
         </footer>
       </div>
     </dialog>

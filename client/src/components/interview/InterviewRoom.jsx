@@ -134,7 +134,7 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
       <header>
         <h1>{round.label}</h1>
         <Clock call={call} />
-        <ViewMenu settings={settings} onChange={changeSettings} onTour={() => setTour(true)} />
+        <ViewMenu settings={settings} onChange={changeSettings} onTour={() => setTour('again')} />
         <button type="button" data-click="end_interview" onClick={call.end}>End</button>
       </header>
       {state.state === 'lost' && (
@@ -181,6 +181,7 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
       {settings.hops && mode === 'interview' && <HoppingBubble state={state.state} />}
       {tour && (
         <Tour
+          again={tour === 'again'}
           onDone={() => {
             tourSeen()
             setTour(false)
