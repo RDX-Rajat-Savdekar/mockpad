@@ -8,6 +8,8 @@ import { pageOf, sourceOf } from './visits.js'
 const FLUSH_MS = 10_000
 const MAX_QUEUE = 50
 const VISIT_KEY = 'mockpad-last-visit'
+const STEP_S = 10
+const PRESENT_MS = 2 * 60_000 // after this long without a key or the mouse, nobody is reading
 const on = !navigator.webdriver // tests that drive a browser are not visitors
 let queue = []
 
@@ -46,9 +48,24 @@ function countVisitor() {
   trackCount(`from_${sourceOf(document.referrer)}`)
 }
 
+let page // the one that is open
+let present = 0
+
+// Seconds the page was in front of somebody. A tab left open does not count.
+function countTime() {
+  if (page && document.visibilityState === 'visible' && Date.now() - present < PRESENT_MS) trackCount(`time_${page}`)
+}
+
+// Only buttons that were given a name for this, with data-click.
+function countClick(event) {
+  const name = event.target.closest?.('a, button')?.closest('[data-click]')?.dataset.click
+  if (name) trackCount(`click_${name}`)
+}
+
 // Umami only hears which page it is. The full address of a room lets anyone in.
 export function trackPage(path) {
-  const page = pageOf(path)
+  page = pageOf(path)
+  present = Date.now()
   if (!page || !on) return
   trackCount(`page_${page}`)
   const from = sourceOf(document.referrer) === 'direct' ? '' : new URL(document.referrer).origin
@@ -58,6 +75,11 @@ export function trackPage(path) {
 export function startTelemetry() {
   trackCount('app_load')
   countVisitor()
+  document.addEventListener('click', countClick, true)
+  for (const sign of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) {
+    document.addEventListener(sign, () => { present = Date.now() }, { capture: true, passive: true })
+  }
+  setInterval(countTime, STEP_S * 1000)
   window.addEventListener('error', (e) => e.error && trackError(e.error))
   window.addEventListener('unhandledrejection', (e) => trackError(e.reason))
   document.addEventListener('visibilitychange', () => {

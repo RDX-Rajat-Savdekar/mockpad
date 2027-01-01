@@ -32,6 +32,15 @@ const STEP_NAMES = {
 }
 const SOURCES = { direct: 'a link or typed address', google: 'Google', github: 'GitHub', linkedin: 'LinkedIn', social: 'social media or chat', other: 'other sites' }
 
+const PAGES = { home: 'Homepage', room: 'Room', interview: 'AI interview', stories: 'Stories', history: 'History', videos: 'Videos' }
+const CLICKS = {
+  create_room: 'Create room', join_room: 'Join room', ai_round: 'AI interview round on the homepage', round_card: 'Turned over a round card', start_round: 'Started a round card',
+  video: 'Interview Labs video', qbank: 'QBank link', run_code: 'Run code', copy_link: 'Copy room link', start_interview: 'Start AI interview', browse_qbank: 'Browse QBank',
+  hint: 'Hint', pause_and_ask: 'Pause and ask', draw_this: 'Draw this', end_interview: 'End AI interview', save_pdf: 'Save as PDF', view: 'View menu', tour_skip: 'Skipped the tour', tour_done: 'Finished the tour',
+}
+const TIME_STEP_S = 10
+
+const formatTime = (s) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`)
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10)
 const minutesOf = (sessions) => {
   const all = sessions.map((s) => s.ms / 60_000).sort((a, b) => a - b)
@@ -122,6 +131,7 @@ export default function TelemetryPanel({ passkey }) {
   const rooms = sessions.filter((s) => s.kind === 'room')
   const talks = sessions.filter((s) => s.kind === 'interview')
   const from = Object.entries(SOURCES).map(([id, label]) => [label, sum(`from_${id}`)]).filter(([, n]) => n).sort((a, b) => b[1] - a[1])
+  const clicks = Object.entries(CLICKS).map(([id, label]) => [label, sum(`click_${id}`)]).filter(([, n]) => n).sort((a, b) => b[1] - a[1])
   const runs = sum('run_ok') + sum('run_unavailable')
   const latest = (name) => days.findLast((d) => d.timings[name])
 
@@ -154,6 +164,43 @@ export default function TelemetryPanel({ passkey }) {
         A visitor is one browser on one day. {sum('page_interview')} page views were of the AI interview and {sum('page_home')} of the homepage.
         {from.length > 0 && ` People came from ${from.map(([label, n]) => `${label} (${n})`).join(', ')}.`}
       </p>
+
+      <div style={{ ...styles.grid, marginTop: '20px' }}>
+        <div style={styles.card}>
+          <h3 style={styles.cardTitle}>Time on each page</h3>
+          <table style={styles.table}>
+            <thead><tr>{['Page', 'Visits', 'Each visit', 'Together'].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {Object.entries(PAGES).map(([id, label]) => {
+                const visits = sum(`page_${id}`)
+                const time = sum(`time_${id}`) * TIME_STEP_S
+                return (
+                  <tr key={id}>
+                    <td style={styles.td}>{label}</td>
+                    <td style={styles.td}>{visits}</td>
+                    <td style={styles.td}>{visits && time ? formatTime(time / visits) : '–'}</td>
+                    <td style={styles.td}>{time ? formatTime(time) : '–'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div style={styles.card}>
+          <h3 style={styles.cardTitle}>What people click</h3>
+          {clicks.length === 0 ? <p style={styles.note}>None recorded yet.</p> : (
+            <ol style={styles.steps}>
+              {clicks.map(([label, n]) => (
+                <li key={label}>
+                  <div style={styles.stepText}><span>{label}</span><span>{n}</span></div>
+                  <div style={styles.track}><div style={{ ...styles.fill, width: `${(n / clicks[0][1]) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+      <p style={styles.note}>Time stops counting after two minutes without the mouse or keyboard, so a long spoken answer can be missing from it.</p>
 
       <h3 style={styles.h3}>Latest sessions</h3>
       {sessions.length === 0 ? <p style={styles.note}>None recorded yet. A room is added 10 minutes after everybody has left.</p> : (
@@ -252,7 +299,7 @@ const styles = {
   h2: { fontSize: 'var(--text-xl)', fontWeight: '600', color: 'var(--text-strong)', marginBottom: '16px' },
   h3: { fontSize: 'var(--text-lg)', fontWeight: '600', color: 'var(--text)', margin: '24px 0 8px' },
   note: { fontSize: 'var(--text-md)', color: 'var(--text-muted)', margin: '12px 0' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '20px' },
   card: { background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius)', padding: '20px' },
   cardTitle: { fontSize: 'var(--text-md)', fontWeight: '600', color: 'var(--text-muted)' },
   total: { fontSize: '24px', fontWeight: '600', color: 'var(--text-strong)', margin: '4px 0 14px' },

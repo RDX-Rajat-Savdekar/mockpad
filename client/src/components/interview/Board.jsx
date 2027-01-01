@@ -52,7 +52,7 @@ export default function Board({ place, cards, drawing, notes, comments, call }) 
             <button type="button" aria-label="Later picture" disabled={newest} onClick={() => setPicked(cards[at + 1].id)}>›</button>
           </>
         )}
-        <button type="button" disabled={drawing} title="Turns what you are talking about into a diagram" onClick={() => call.show()}>Draw this</button>
+        <button type="button" data-click="draw_this" disabled={drawing} title="Turns what you are talking about into a diagram" onClick={() => call.show()}>Draw this</button>
       </div>
       {!inline && (
         <div className="iv-board-card" tabIndex={0} role="region" aria-label="Picture">

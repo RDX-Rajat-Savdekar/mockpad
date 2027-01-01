@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../utils/interviewClock'
-import { PRESETS, presetOf } from '../../utils/interviewSettings'
+import { PRESETS, presetOf, tourSeen, wantsTour } from '../../utils/interviewSettings'
 import ErrorBoundary from '../ErrorBoundary'
 import PlainText from '../question/PlainText'
 import Assistant, { HoppingBubble } from './Assistant'
@@ -9,6 +9,7 @@ import Comments from './Comments'
 import HelpDialog from './HelpDialog'
 import MarkedText from './MarkedText'
 import { ViewFields } from './SettingFields'
+import Tour from './Tour'
 import Transcript from './Transcript'
 
 const CodePad = lazy(() => import('./CodePad'))
@@ -23,12 +24,12 @@ function Clock({ call }) {
   return <span className="iv-clock" role="timer" aria-label="Interview time">{text}</span>
 }
 
-function ViewMenu({ settings, onChange }) {
+function ViewMenu({ settings, onChange, onTour }) {
   const ref = useRef(null)
   const preset = PRESETS.find(({ id }) => id === presetOf(settings))
   return (
     <>
-      <button type="button" popoverTarget="iv-view">View: {preset?.label ?? 'Custom'}</button>
+      <button type="button" data-click="view" popoverTarget="iv-view">View: {preset?.label ?? 'Custom'}</button>
       <div ref={ref} id="iv-view" popover="auto" className="iv-view">
         <div className="iv-view-presets" role="group" aria-label="Presets">
           {PRESETS.map(({ id, label, set }) => (
@@ -37,6 +38,15 @@ function ViewMenu({ settings, onChange }) {
           ))}
         </div>
         <ViewFields settings={settings} onChange={onChange} />
+        <button
+          type="button"
+          onClick={() => {
+            ref.current.hidePopover()
+            onTour()
+          }}
+        >
+          Show me around
+        </button>
       </div>
     </>
   )
@@ -73,6 +83,7 @@ function Work({ state, call }) {
 
 export default function InterviewRoom({ state, call, settings, onSettings }) {
   const ref = useRef(null)
+  const [tour, setTour] = useState(wantsTour)
   const { round, question, turns, mode } = state
   const cards = state.cards.filter((c) => c.mode === 'interview')
   const talk = turns.interview.filter((t) => t.text)
@@ -110,6 +121,9 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
     return () => document.removeEventListener('visibilitychange', tell)
   }, [call])
 
+  // The interviewer waits for the tour, so it talks over nobody and costs nothing yet.
+  useEffect(() => { if (!tour) call.begin() }, [tour, call])
+
   function changeSettings(next) {
     if (next.autoDraw !== settings.autoDraw) call.setAutoDraw(next.autoDraw)
     onSettings(next)
@@ -120,8 +134,8 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
       <header>
         <h1>{round.label}</h1>
         <Clock call={call} />
-        <ViewMenu settings={settings} onChange={changeSettings} />
-        <button type="button" onClick={call.end}>End</button>
+        <ViewMenu settings={settings} onChange={changeSettings} onTour={() => setTour('again')} />
+        <button type="button" data-click="end_interview" onClick={call.end}>End</button>
       </header>
       {state.state === 'lost' && (
         <p role="alert" className="iv-notice">The voice connection could not be brought back. What was said is still here. <button type="button" onClick={call.reconnect}>Try again</button></p>
@@ -161,10 +175,19 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
         <Assistant state={state.state} muted={state.muted} />
         <button type="button" aria-pressed={state.muted} onClick={() => call.mute(!state.muted)}>{state.muted ? 'Unmute' : 'Mute'}</button>
         <button type="button" onClick={() => call.press('repeat')}>Repeat</button>
-        <button type="button" onClick={() => call.press('hint')}>Hint</button>
-        <button type="button" className="iv-main" onClick={call.pause}>Pause and ask</button>
+        <button type="button" data-click="hint" onClick={() => call.press('hint')}>Hint</button>
+        <button type="button" data-click="pause_and_ask" className="iv-main" onClick={call.pause}>Pause and ask</button>
       </footer>
       {settings.hops && mode === 'interview' && <HoppingBubble state={state.state} />}
+      {tour && (
+        <Tour
+          again={tour === 'again'}
+          onDone={() => {
+            tourSeen()
+            setTour(false)
+          }}
+        />
+      )}
       {mode === 'help' && <HelpDialog state={state} settings={settings} call={call} />}
     </div>
   )
