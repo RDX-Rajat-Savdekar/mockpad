@@ -3,16 +3,17 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from '
 import Home from './pages/Home'
 import Loading from './components/Loading'
 import NameGate from './components/NameGate'
+import { loadPage } from './utils/loadPage'
 import { hasUsername } from './utils/roomId'
 import { trackPage } from './utils/telemetry'
 
 // The editor and whiteboard are large, so only the pages that use them load them.
-const Room = lazy(() => import('./pages/Room'))
-const Admin = lazy(() => import('./pages/Admin'))
-const Stories = lazy(() => import('./pages/Stories'))
-const History = lazy(() => import('./pages/History'))
-const Interview = lazy(() => import('./pages/Interview'))
-const Videos = lazy(() => import('./pages/Videos'))
+const Room = lazy(() => loadPage(() => import('./pages/Room')))
+const Admin = lazy(() => loadPage(() => import('./pages/Admin')))
+const Stories = lazy(() => loadPage(() => import('./pages/Stories')))
+const History = lazy(() => loadPage(() => import('./pages/History')))
+const Interview = lazy(() => loadPage(() => import('./pages/Interview')))
+const Videos = lazy(() => loadPage(() => import('./pages/Videos')))
 
 // A new page for every room, so nothing of one room is left over in the next.
 function RoomPage() {

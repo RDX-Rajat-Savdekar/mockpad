@@ -7,7 +7,7 @@ const STATES = {
   thinking: 'Thinking…',
   speaking: 'Speaking',
   reconnecting: 'Reconnecting. Nothing is lost.',
-  offline: 'You are offline. Trying to come back…',
+  offline: 'Connection lost. Coming back…',
   resting: 'Paused',
   lost: 'Not connected',
 }

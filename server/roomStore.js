@@ -17,12 +17,17 @@ function dropWaiting(doc) {
 
 /** Reads and tidies stored rooms. y-leveldb can do both, but one damaged room froze it. */
 function createRoomStore(ldb, { maxBytes }) {
+  // After one failed write, such as on a full disk, LevelDB reports later ones as stored
+  // although they are gone once it is opened again. So this stays true until a restart.
+  let failing = false
+
   // y-leveldb only prints what goes wrong inside a transaction, and then returns null.
   async function transact(work) {
     let failure
     const result = await ldb._transact(async (db) => {
       try { return await work(db) } catch (err) { failure = err }
     })
+    if (failure?.code === 'LEVEL_IO_ERROR') failing = true
     if (failure) throw failure
     return result
   }
@@ -81,6 +86,11 @@ function createRoomStore(ldb, { maxBytes }) {
   }
 
   return {
+    /** Throws if the storage cannot be used at all, for example while another process has it. */
+    open: () => transact((db) => db.open()),
+
+    get failing() { return failing },
+
     /** Puts the stored room into `doc`. Throws if it cannot, so nobody gets a blank room. */
     load: (name, doc) => transact((db) => tidy(db, name, doc)),
 
@@ -91,7 +101,9 @@ function createRoomStore(ldb, { maxBytes }) {
     },
 
     async add(name, update) {
-      if (await ldb.storeUpdate(name, update) === null) throw new Error('could not store the change')
+      if (await ldb.storeUpdate(name, update) !== null) return
+      failing = true
+      throw new Error('could not store the change')
     },
   }
 }

@@ -20,8 +20,8 @@ async function setUp(t, options = {}) {
     review: async () => ({ review: { summary: 'Good' }, pictures: null }),
     ...options,
     dataDir,
-    open: ({ on }) => {
-      const line = { on, heard: 0, closed: false, note() {}, reply() {}, hush() {}, hear() { line.heard += 1 }, close() { line.closed = true }, drop() {} }
+    open: ({ on, history }) => {
+      const line = { on, history: [...history], heard: 0, closed: false, note() {}, reply() {}, hush() {}, hear() { line.heard += 1 }, close() { line.closed = true }, drop() {} }
       lines.push(line)
       setImmediate(() => on.ready())
       return line
@@ -280,19 +280,19 @@ test('a quiet interview hangs up, costs nothing, and goes on when the person doe
 })
 
 test('behind another tab it hangs up sooner, and typing keeps it open', async (t) => {
-  const { page, lines } = await setUp(t, { restMs: 5000, awayRestMs: 60, tickMs: 10 })
+  const { page, lines } = await setUp(t, { restMs: 5000, awayRestMs: 300, tickMs: 10 }) // far longer than a slow computer stalls
   const p = await page()
   p.send(START)
   await p.next('started')
-  await wait(100)
+  await wait(400)
   assert.equal(lines[0].closed, false)
   p.send({ type: 'away', on: true })
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     p.send({ type: 'pad', text: `x${i}` })
-    await wait(20)
+    await wait(50)
   }
   assert.equal(lines[0].closed, false)
-  await wait(120)
+  await wait(600)
   assert.equal(lines[0].closed, true)
 })
 
@@ -335,4 +335,103 @@ test('a long reply is heard to its end, and a quiet pause is not paid for when t
   p.send({ type: 'pause' })
   await wait(5)
   assert.ok(spent() - paid < 50)
+})
+
+async function page1({ page }) {
+  const p = await page()
+  p.send(START)
+  return p
+}
+
+// Stops a server the way a release does, and starts the next one on the same disk.
+async function restart(t, first, options = {}) {
+  first.interviews.saveAll()
+  return setUp(t, { ...options, dataDir: first.dataDir })
+}
+const savedFile = (dir) => path.join(dir, 'interviews-restart.json')
+
+test('an interview goes on after the server was restarted', async (t) => {
+  const first = await setUp(t)
+  const p = await page1(first)
+  const { id } = await p.next('started')
+  await wait(30)
+  const { on } = first.lines[0]
+  on.turn('a'); on.heard('a', 'I would count the words in a map first.')
+  await wait(1700)
+  on.speaking(); on.text('And how large can that map get?'); on.done('completed')
+  p.send({ type: 'pad', text: 'counts = {}' })
+  p.send({ type: 'notes', text: 'O(n)' })
+  await wait(50)
+  first.interviews.saveAll()
+  assert.equal(fs.statSync(savedFile(first.dataDir)).mode & 0o777, 0o600)
+  assert.equal(first.lines[0].closed, true)
+
+  const second = await setUp(t, { dataDir: first.dataDir })
+  assert.equal(fs.existsSync(savedFile(first.dataDir)), false)
+  assert.equal(second.interviews.live(), 1)
+  assert.equal(second.lines.length, 0) // nothing is paid for until they are back
+  const back = await second.page(undefined, null)
+  back.send({ type: 'back', id })
+  assert.equal((await back.next('started')).id, id)
+  const { turns } = await back.next('turns')
+  assert.deepEqual(turns.map((turn) => turn.text), ['I would count the words in a map first.', 'And how large can that map get?'])
+  await wait(30)
+  assert.equal(second.lines.length, 1)
+  assert.equal(second.lines[0].history.length, 2)
+  // The next thing it says must not replace an earlier one on the page.
+  second.lines[0].on.speaking(); second.lines[0].on.text('Welcome back.'); second.lines[0].on.done('completed')
+  await wait(20)
+  const said = back.got.filter((m) => m.type === 'turn').at(-1)
+  assert.equal(said.text, 'Welcome back.')
+  assert.ok(!turns.some((turn) => turn.id === said.id))
+  back.send({ type: 'end' })
+  await back.next('ended')
+  assert.ok((await back.next('review')).review)
+})
+
+test('a pause survives a restart too, and a second restart', async (t) => {
+  const first = await setUp(t)
+  const p = await page1(first)
+  const { id } = await p.next('started')
+  await wait(30)
+  first.lines[0].on.speaking(); first.lines[0].on.text('Hello, shall we?'); first.lines[0].on.done('completed')
+  p.send({ type: 'pause' })
+  await wait(50)
+  first.lines[1].on.speaking(); first.lines[1].on.text('What is unclear?'); first.lines[1].on.done('completed')
+  const second = await restart(t, first)
+  const third = await restart(t, second)
+  const back = await third.page(undefined, null)
+  back.send({ type: 'back', id })
+  await back.next('started')
+  assert.equal((await back.next('state')).mode, 'help')
+  await wait(30)
+  assert.deepEqual(third.lines[0].history.map((turn) => turn.text), ['What is unclear?'])
+  back.send({ type: 'resume' })
+  await wait(50)
+  assert.deepEqual(third.lines[1].history.map((turn) => turn.text), ['Hello, shall we?'])
+})
+
+test('a saved interview nobody comes back to ends, and a damaged file stops nothing', async (t) => {
+  const first = await setUp(t)
+  await (await page1(first)).next('started')
+  const finished = []
+  const second = await restart(t, first, { backMs: 50, onFinish: (record) => finished.push(record) })
+  await wait(150)
+  assert.equal(second.interviews.live(), 0)
+  assert.equal(finished.length, 1)
+  for (const text of ['{"half', '[{}]', 'null']) {
+    fs.writeFileSync(savedFile(first.dataDir), text)
+    const next = await setUp(t, { dataDir: first.dataDir })
+    assert.equal(next.interviews.live(), 0)
+    assert.equal(fs.existsSync(savedFile(first.dataDir)), false)
+  }
+})
+
+test('when it cannot be saved, people are told that it ended', async (t) => {
+  const first = await setUp(t)
+  const p = await page1(first)
+  await p.next('started')
+  fs.mkdirSync(savedFile(first.dataDir))
+  assert.throws(() => first.interviews.saveAll()) // the folder in its place cannot be removed either
+  assert.match((await p.next('ended')).message, /being updated/)
 })

@@ -18,14 +18,17 @@ const asText = (turns) => turns.map(({ who, text }) => `${who === 'you' ? 'Candi
 
 // One practice interview. It outlives any single connection to Muse: pausing closes the
 // interviewer and opens the helper, and going on opens the interviewer again with what was said.
-function createInterview({ key, url, round: roundId, question, guide = '', starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS, retries = RETRIES_MS }) {
+// `saved` is what save() of an earlier one returned; that one goes on once its person rejoins.
+function createInterview({ key, url, round: roundId, question, guide = '', starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS, retries = RETRIES_MS, saved }) {
   const round = ROUNDS[roundId]
-  const turns = [] // the interview: { id, who, text, at }
-  let talk = [] // the current talk with the helper
-  let mode = 'interview' // or 'help'
+  const turns = saved?.turns ?? [] // the interview: { id, who, text, at }
+  const observed = saved?.observed ?? [] // the interviewer's private notes: { id, heard, missing, stronger }
+  const pauses = saved?.pauses ?? [] // { at, talk }
+  let mode = saved?.mode ?? 'interview' // or 'help'
+  let talk = mode === 'help' ? pauses.at(-1).talk : [] // the current talk with the helper
   let line = null // the open connection
   let generation = 0 // things a closed connection still says are ignored
-  let pad = starter
+  let pad = saved?.pad ?? starter
   let padSent = null
   let typedAt = 0
   let activeAt = Date.now()
@@ -33,14 +36,12 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   let checkedIn = false
   let away = false // the page is hidden behind another tab
   let heardUntil = 0 // when the last of the reply will have been heard
-  let resting = false // nobody was there, so the paid connection is closed until they are
-  let notes = startNotes
-  let drawing = { boxes: [], arrows: [] }
+  let resting = saved?.resting ?? false // nobody was there, so the paid connection is closed until they are
+  let notes = saved?.notes ?? startNotes
+  let drawing = saved?.drawing ?? { boxes: [], arrows: [] }
   let drawingSent = ''
-  let comments = []
-  const observed = [] // the interviewer's private notes: { id, heard, missing, stronger }
-  const pauses = [] // { at, talk }
-  let notedUpTo = null // the last answer that has its note
+  let comments = saved?.comments ?? []
+  let notedUpTo = saved?.notedUpTo ?? null // the last answer that has its note
   let notesSent = ''
   let answerFrom = null // when the current answer began
   let held = null // a reply made early and kept silent: { id, at, from, events, timer, thinking }
@@ -48,17 +49,17 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
   let extra = 0 // more quiet, for somebody it cut in on
   let parts = new Map() // what was said between pauses -> { turn, text }, joined to one turn
   let pending = null // the card being drawn
-  let drawn = 0
+  let drawn = saved?.drawn ?? 0
   let making = false // something the person asked for
   let shown = null // the last picture, for the current talk
   let drawnFor = null // the reply that has its card
   let spoken = ''
-  let sayId = 0
+  let sayId = saved?.sayId ?? 0 // the page knows what was said by it
   let replyTimer = null
   let retryTimer = null
   let attempt = 0
   let ended = false
-  let elapsed = 0
+  let elapsed = saved?.elapsed ?? 0
   let runningSince = null
 
   const clock = () => elapsed + (runningSince ? Date.now() - runningSince : 0)
@@ -366,7 +367,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     tell(TELL.silence)
   }, Math.min(1000, silenceMs)).unref()
 
-  connect(TELL.start)
+  if (!saved) connect(TELL.start)
 
   return {
     hear: (pcm) => line?.hear(pcm),
@@ -461,6 +462,8 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     },
     idleMs: () => Date.now() - Math.max(signAt, heardUntil),
     snapshot: () => ({ round: roundId, mode, turns, talk, pad, observed, pauses, ms: clock() }),
+    // Everything that is needed to go on in another process. Park it first.
+    save: () => ({ turns, observed, pauses, mode, pad, notes, drawing, comments, notedUpTo, drawn, sayId, resting, autoDraw, elapsed: clock() }),
     drop: () => line?.drop(), // as a bad network would, to try reconnecting
     end() {
       if (ended) return

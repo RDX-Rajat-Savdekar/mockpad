@@ -1,5 +1,5 @@
 const fs = require('fs')
-const path = require('path')
+const { saveFile } = require('../saveFile')
 const { AiError } = require('./errors')
 
 const HOUR = 60 * 60 * 1000
@@ -42,8 +42,7 @@ function createLimits({ perPerson, perRoom, perDay, file }) {
 
     day.count++
     try {
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, JSON.stringify(day))
+      saveFile(file, JSON.stringify(day))
     } catch {
       console.error('[ai] could not save the daily count, so questions are refused')
       throw new AiError('The assistant is not available right now.')

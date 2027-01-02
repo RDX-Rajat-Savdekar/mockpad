@@ -217,6 +217,15 @@ test('the daily limit holds across a restart', async () => {
   assert.strictEqual(sessions.length, 0)
 })
 
+test('a damaged count of interviews costs one day, not every day after it', async (t) => {
+  fs.writeFileSync(path.join(dataDir, 'voice-sessions.json'), '')
+  const client = await begin()
+  assert.match((await client.next(type('error'))).message, /used up/)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 24 * 60 * 60 * 1000 }) // tomorrow
+  client.say({ type: 'start', code: ENV.AI_ACCESS_CODE, room: ROOM })
+  await answer()
+})
+
 test('only two interviews run at once', async () => {
   const one = await start()
   sessions = []

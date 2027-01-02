@@ -1,5 +1,5 @@
 const fs = require('fs')
-const path = require('path')
+const { saveFile } = require('./saveFile')
 
 const MAX_ROOMS = 2000
 const KEEP_MS = 24 * 60 * 60 * 1000 // long enough for a tab left open overnight
@@ -22,8 +22,7 @@ function createEndedRooms(file) {
       ended.set(room, Date.now())
       if (ended.size > MAX_ROOMS) ended.delete(ended.keys().next().value)
       try {
-        fs.mkdirSync(path.dirname(file), { recursive: true })
-        fs.writeFileSync(file, JSON.stringify([...ended]))
+        saveFile(file, JSON.stringify([...ended]))
       } catch (err) {
         console.error('[ended] could not save the list of ended rooms:', err.code)
       }
