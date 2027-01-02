@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const { accessCodeProblem } = require('../accessCode')
 const ORIGINS = require('../origins')
+const { saveFile } = require('../saveFile')
 const { createRealtimeCall } = require('./realtime')
 
 const VOICE_PATH = '/api/voice'
@@ -28,11 +29,12 @@ function createDailyLimit(file, limit) {
         const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
         if (saved.day === day) used = saved
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error
+        // It may have been a full day. Saved, so that only this day is refused and not every one.
+        if (error.code !== 'ENOENT') used = { day, count: limit }
+        if (error instanceof SyntaxError) saveFile(file, JSON.stringify(used))
       }
       if (used.count >= limit) return false
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, JSON.stringify({ day, count: used.count + 1 }))
+      saveFile(file, JSON.stringify({ day, count: used.count + 1 }))
       return true
     },
   }

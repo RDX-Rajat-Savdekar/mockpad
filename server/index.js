@@ -1,3 +1,4 @@
+const fs = require('fs')
 const http = require('http')
 const path = require('path')
 const { WebSocketServer } = require('ws')
@@ -20,11 +21,13 @@ const MAX_ROOMS = 40                       // concurrent rooms in memory
 const MAX_CONN_PER_ROOM = 8
 const MAX_TOTAL_CONN = 80
 const HEAP_WARN_MB = 120
-const HEAP_CHECK_MS = 30 * 1000
+const HEAP_CHECK_MS = Number(process.env.HEAP_CHECK_MS) || 30 * 1000
 const SWEEP_MS = Number(process.env.SWEEP_MS) || 60 * 1000
 const MAX_ROOM_BYTES = Number(process.env.MAX_ROOM_BYTES) || 10 * 1024 * 1024 // without what was overwritten; a larger one is not opened
 const MAX_WAITING_BYTES = 256 * 1024 // changes that build on a missing one
 const STUCK_MS = Number(process.env.STUCK_MS) || 30 * 1000 // frozen this long → started again
+const MIN_FREE_BYTES = Number(process.env.MIN_FREE_BYTES) || 50 * 1024 * 1024
+const REPAIR_AFTER_MS = Number(process.env.REPAIR_AFTER_MS) || 10 * 60 * 1000 // so it can never restart in a loop
 const MAX_TELEMETRY_BYTES = 16 * 1024
 const MAX_END_ROOM_BYTES = 4 * 1024
 const REJOIN_BLOCK_MS = Number(process.env.REJOIN_BLOCK_MS) || 15 * 1000 // nobody can reopen a room this soon
@@ -218,7 +221,7 @@ const server = http.createServer((req, res) => {
     const mem = process.memoryUsage()
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({
-      ok: true,
+      ok: !store.failing, // the alert looks at this
       rooms: docs.size,
       connections: totalConnections(),
       interviews: interviews.live(),
@@ -430,7 +433,18 @@ function sweepStored() {
     console.error('[cleanup] could not look for unused rooms:', err.message)
   }).finally(() => setTimeout(sweepStored, SWEEP_MS * 10))
 }
-sweepStored()
+
+// Opening the storage again is what makes it work after a full disk, and everybody still in
+// a room sends its contents again.
+function repairStorage() {
+  if (!store.failing || process.uptime() * 1000 < REPAIR_AFTER_MS) return
+  const { bavail, bsize } = fs.statfsSync('.')
+  if (bavail * bsize < MIN_FREE_BYTES) return
+  telemetry.error('server', 'StorageRestart', 'repairStorage')
+  console.error('[persist] rooms could not be saved, and there is space now: starting again')
+  process.kill(process.pid, 'SIGTERM')
+}
+setInterval(repairStorage, HEAP_CHECK_MS)
 
 setInterval(() => {
   for (const [name, doc] of docs.entries()) {
@@ -473,7 +487,26 @@ startWatchdog({
   },
 })
 
+// Without its port or its storage the server is of no use to anyone, and only looks alive.
+// pm2 starts it again, which helps if another process was still holding on to them.
+function giveUp(name, err) {
+  telemetry.error('server', name, 'start')
+  console.error(`[fatal] ${name}:`, err.cause?.message ?? err.message)
+  // Interviews that were picked up again wait for the next start.
+  for (const step of [interviews.saveAll, telemetry.flush]) {
+    try { step() } catch (error) { console.error('[stop]', error.message) }
+  }
+  process.exit(1)
+}
+
 const PORT = process.env.PORT || 1234
-server.listen(PORT, () => {
-  console.log(`Yjs WebSocket server on :${PORT} | unused rooms kept=${KEEP_MS / 3600000}h maxRooms=${MAX_ROOMS}`)
+wss.on('error', (err) => { // ws passes on the errors of the HTTP server
+  if (!server.listening) giveUp('ListenFailed', err)
+  console.error('[ws] server error:', err.message)
 })
+store.open().then(() => {
+  sweepStored()
+  server.listen(PORT, () => {
+    console.log(`Yjs WebSocket server on :${PORT} | unused rooms kept=${KEEP_MS / 3600000}h maxRooms=${MAX_ROOMS}`)
+  })
+}, (err) => giveUp('StorageFailed', err))
