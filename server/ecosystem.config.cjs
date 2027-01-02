@@ -20,8 +20,9 @@ module.exports = {
       cwd: __dirname,
       instances: 1,
       exec_mode: 'fork',
-      // Normal use settles near 160 MB. The droplet has 1 GB; deploys print what is free.
-      max_memory_restart: '256M',
+      // Normal use settles near 160 MB, and heavy drawing briefly reaches 300 MB. The droplet
+      // has 1 GB, of which other programs use about 360 MB; deploys print what is free.
+      max_memory_restart: '400M',
       node_args: '--max-old-space-size=128',
       exp_backoff_restart_delay: 1000,
       max_restarts: 20,
