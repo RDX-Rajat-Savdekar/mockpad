@@ -1,0 +1,228 @@
+/* RDX UI 0.1.0
+   One file: design values first, then the parts. Load it before the project's own CSS.
+   In a project this is a copy. Change it in rdx-ui and run `node sync.mjs`, never here.
+   To make one project different, set --rdx-* values in that project's own CSS. */
+
+/* ───────── Design values (tokens) ───────── */
+:root,
+[data-rdx-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces, from deepest to highest */
+  --rdx-sunken: #101010;
+  --rdx-surface: #161616;
+  --rdx-bar: #1b1b1b;
+  --rdx-raised: #1f1f1f;
+  --rdx-hover: #2c2c2c;
+
+  /* Lines */
+  --rdx-line: #2b2b2b;
+  --rdx-line-control: #444;
+
+  /* Text */
+  --rdx-text-strong: #fafafa;
+  --rdx-text: #d6d6d6;
+  --rdx-text-muted: #a3a3a3;
+
+  /* Accent: selected, focused, active, link */
+  --rdx-accent: #c9a0dc;
+  --rdx-accent-bg: #2a2330;
+  --rdx-accent-line: #7d6489;
+  --rdx-second: #8fc7d8;
+
+  /* The main button */
+  --rdx-main: #ebebeb;
+  --rdx-main-hover: #fff;
+  --rdx-main-text: #171717;
+
+  /* Status */
+  --rdx-ok: #8fd88f;      --rdx-ok-bg: #172a19;      --rdx-ok-line: #3d6b42;
+  --rdx-warn: #ffd07a;    --rdx-warn-bg: #33290f;    --rdx-warn-line: #6e5a24;
+  --rdx-danger: #ff8a8a;  --rdx-danger-bg: #2b1717;  --rdx-danger-line: #6b3030;
+}
+
+[data-rdx-theme='light'] {
+  color-scheme: light;
+  --rdx-sunken: #f0f0f2;
+  --rdx-surface: #f6f6f7;
+  --rdx-bar: #ededef;
+  --rdx-raised: #fff;
+  --rdx-hover: #e8e8ec;
+  --rdx-line: #e6e6ea;
+  --rdx-line-control: #85858f;
+  --rdx-text-strong: #171717;
+  --rdx-text: #2e2e33;
+  --rdx-text-muted: #5c5c66;
+  --rdx-accent: #7c4d95;
+  --rdx-accent-bg: #efe8f4;
+  --rdx-accent-line: #c9a0dc;
+  --rdx-second: #1f6b80;
+  --rdx-main: #171717;
+  --rdx-main-hover: #000;
+  --rdx-main-text: #fafafa;
+  --rdx-ok: #1d6b2a;      --rdx-ok-bg: #e5f4e7;      --rdx-ok-line: #9ccba3;
+  --rdx-warn: #7a5200;    --rdx-warn-bg: #fdf1d6;    --rdx-warn-line: #dcbf7c;
+  --rdx-danger: #a82424;  --rdx-danger-bg: #fbe9e9;  --rdx-danger-line: #e0a3a3;
+}
+
+:root {
+  --rdx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --rdx-font-code: 'Geist Mono', Menlo, Consolas, monospace;
+  --rdx-text-size: 14px;
+  --rdx-headline-size: 44px;
+
+  --rdx-space: 12px;          /* the gap between things; other gaps are multiples of it */
+  --rdx-control-height: 34px;
+  --rdx-radius: 14px;         /* buttons, fields, cards, dialogs */
+  --rdx-radius-small: 6px;
+  --rdx-shadow: 0 12px 32px rgb(0 0 0 / .35); /* only for things that float */
+  --rdx-speed: 180ms;
+}
+
+@media (max-width: 700px) {
+  :root { --rdx-control-height: 44px; --rdx-headline-size: 32px; }
+}
+
+/* ───────── Page ───────── */
+.rdx {
+  margin: 0;
+  background: var(--rdx-surface);
+  color: var(--rdx-text);
+  font: var(--rdx-text-size)/1.5 var(--rdx-font);
+  -webkit-text-size-adjust: 100%;
+}
+.rdx *, .rdx *::before, .rdx *::after { box-sizing: border-box; }
+.rdx :focus-visible { outline: 2px solid var(--rdx-accent); outline-offset: 2px; }
+
+.rdx-page { max-width: 860px; margin: 0 auto; padding: calc(var(--rdx-space) * 3) 20px; }
+.rdx-headline { margin: 0; color: var(--rdx-text-strong); font-size: var(--rdx-headline-size); font-weight: 700; letter-spacing: -.025em; line-height: 1.08; overflow-wrap: anywhere; }
+.rdx-lede { max-width: 60ch; margin: var(--rdx-space) 0 0; color: var(--rdx-text-muted); font-size: 16px; }
+.rdx-title { margin: 0; color: var(--rdx-text-strong); font-size: 16px; font-weight: 600; }
+.rdx-muted { color: var(--rdx-text-muted); }
+.rdx-link { color: var(--rdx-accent); text-underline-offset: 2px; }
+.rdx-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--rdx-space) * .67); }
+.rdx-stack { display: grid; gap: var(--rdx-space); min-width: 0; }
+.rdx-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: calc(var(--rdx-space) * 1.33); }
+
+/* ───────── Top bar ───────── */
+.rdx-bar { display: flex; align-items: center; gap: 20px; min-height: 44px; padding: 6px 20px; background: var(--rdx-bar); border-bottom: 1px solid var(--rdx-line); }
+.rdx-brand { margin: 0 auto 0 0; color: var(--rdx-text-strong); font-size: 16px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; }
+.rdx-nav { display: flex; align-items: center; gap: 20px; }
+.rdx-nav a { padding: 6px 0 4px; border-bottom: 2px solid transparent; color: var(--rdx-text); text-decoration: none; }
+.rdx-nav a:hover { color: var(--rdx-text-strong); }
+.rdx-nav a[aria-current] { border-color: var(--rdx-accent); color: var(--rdx-text-strong); }
+
+/* ───────── Buttons ───────── */
+.rdx-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  min-height: var(--rdx-control-height); padding: 0 14px;
+  background: none; border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius);
+  color: var(--rdx-text); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--rdx-speed), border-color var(--rdx-speed);
+}
+.rdx-button:hover { background: var(--rdx-hover); }
+.rdx-button[aria-pressed='true'] { background: var(--rdx-accent-bg); border-color: var(--rdx-accent); color: var(--rdx-text-strong); }
+.rdx-button-main { background: var(--rdx-main); border-color: var(--rdx-main); color: var(--rdx-main-text); font-weight: 600; }
+.rdx-button-main:hover { background: var(--rdx-main-hover); }
+.rdx-button-danger { background: var(--rdx-danger-bg); border-color: var(--rdx-danger-line); color: var(--rdx-danger); }
+.rdx-button-danger:hover { background: var(--rdx-danger-bg); border-color: var(--rdx-danger); }
+.rdx-button-quiet { border-color: transparent; }
+.rdx-button-wide { width: 100%; }
+.rdx-button:disabled, .rdx-button[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.rdx-button[aria-busy='true'] { cursor: progress; }
+.rdx-button[aria-busy='true']::before { content: ''; width: 12px; height: 12px; border: 2px solid; border-right-color: transparent; border-radius: 50%; animation: rdx-spin .8s linear infinite; }
+
+/* ───────── Fields ───────── */
+.rdx-field { display: grid; gap: 6px; min-width: 0; }
+.rdx-label { color: var(--rdx-text-muted); }
+.rdx-input {
+  width: 100%; min-width: 0; min-height: var(--rdx-control-height); padding: 6px 14px;
+  background: var(--rdx-surface); border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius);
+  color: var(--rdx-text); font: inherit;
+}
+.rdx-input::placeholder { color: var(--rdx-text-muted); opacity: 1; }
+.rdx-input[aria-invalid='true'] { border-color: var(--rdx-danger); }
+.rdx-hint { color: var(--rdx-text-muted); font-size: .93em; }
+.rdx-error { color: var(--rdx-danger); font-size: .93em; }
+.rdx-check { display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
+.rdx-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--rdx-accent); }
+/* iOS zooms in on a focused field smaller than 16px. */
+@media (max-width: 700px) { .rdx-input { font-size: 16px; } }
+
+/* ───────── Card, list, table ───────── */
+.rdx-card { min-width: 0; padding: calc(var(--rdx-space) * 1.67); background: var(--rdx-raised); border: 1px solid var(--rdx-line); border-radius: var(--rdx-radius); }
+.rdx-list { margin: 0; padding: 0; list-style: none; }
+.rdx-list > li { display: flex; align-items: center; justify-content: space-between; gap: var(--rdx-space); padding: 10px 0; border-top: 1px solid var(--rdx-line); overflow-wrap: anywhere; }
+.rdx-list > li:first-child { border-top: 0; }
+.rdx-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rdx-table th { padding: 8px; color: var(--rdx-text-muted); font-weight: 400; text-align: left; }
+.rdx-table td { padding: 8px; border-top: 1px solid var(--rdx-line); }
+.rdx-stat { color: var(--rdx-text-strong); font-size: 26px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+
+/* ───────── Choosing ───────── */
+.rdx-tabs { display: flex; overflow-x: auto; background: var(--rdx-bar); border-bottom: 1px solid var(--rdx-line); }
+.rdx-tab { flex: none; min-height: 38px; padding: 0 14px; background: none; border: 0; border-top: 2px solid transparent; color: var(--rdx-text-muted); font: inherit; cursor: pointer; }
+.rdx-tab:hover { color: var(--rdx-text-strong); }
+.rdx-tab[aria-selected='true'] { background: var(--rdx-surface); border-color: var(--rdx-accent); color: var(--rdx-text-strong); }
+.rdx-choice { display: block; width: 100%; padding: 12px 14px; background: none; border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius); color: var(--rdx-text); font: inherit; text-align: left; cursor: pointer; }
+.rdx-choice:hover { background: var(--rdx-hover); }
+.rdx-choice[aria-checked='true'], .rdx-choice[aria-pressed='true'] { background: var(--rdx-accent-bg); border-color: var(--rdx-accent); color: var(--rdx-text-strong); }
+
+/* ───────── Telling ───────── */
+.rdx-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius-small); color: var(--rdx-text); font-size: 12px; white-space: nowrap; }
+.rdx-notice { padding: 10px 14px; background: var(--rdx-accent-bg); border: 1px solid var(--rdx-accent-line); border-radius: var(--rdx-radius); color: var(--rdx-text); }
+.rdx-ok { background: var(--rdx-ok-bg); border-color: var(--rdx-ok-line); color: var(--rdx-ok); }
+.rdx-warn { background: var(--rdx-warn-bg); border-color: var(--rdx-warn-line); color: var(--rdx-warn); }
+.rdx-danger { background: var(--rdx-danger-bg); border-color: var(--rdx-danger-line); color: var(--rdx-danger); }
+.rdx-empty { display: grid; justify-items: center; gap: var(--rdx-space); padding: calc(var(--rdx-space) * 3) 20px; color: var(--rdx-text-muted); text-align: center; }
+.rdx-loading { min-height: 1em; background: var(--rdx-hover); border-radius: var(--rdx-radius-small); animation: rdx-breathe 1.4s ease-in-out infinite alternate; }
+.rdx-progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--rdx-hover); }
+.rdx-progress::-webkit-progress-bar { background: var(--rdx-hover); }
+.rdx-progress::-webkit-progress-value { background: var(--rdx-accent); }
+.rdx-progress::-moz-progress-bar { background: var(--rdx-accent); }
+.rdx-code { margin: 0; padding: 14px; overflow-x: auto; background: var(--rdx-sunken); border: 1px solid var(--rdx-line); border-radius: var(--rdx-radius); color: var(--rdx-text); font: 13px/1.5 var(--rdx-font-code); }
+
+/* ───────── Floating: use with <dialog>, popover or your own state ───────── */
+.rdx-dialog { width: min(440px, calc(100% - 40px)); max-height: calc(100dvh - 40px); margin: auto; padding: 20px; overflow-y: auto; background: var(--rdx-raised); border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius); color: var(--rdx-text); font: inherit; }
+.rdx-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.rdx-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.rdx-menu { min-width: 180px; margin: 0; padding: 6px; background: var(--rdx-raised); border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius); box-shadow: var(--rdx-shadow); list-style: none; }
+.rdx-menu button, .rdx-menu a { display: flex; align-items: center; width: 100%; min-height: 32px; padding: 0 10px; background: none; border: 0; border-radius: calc(var(--rdx-radius) - 6px); color: var(--rdx-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.rdx-menu button:hover, .rdx-menu a:hover { background: var(--rdx-hover); }
+.rdx-toast { padding: 10px 16px; background: var(--rdx-raised); border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius); box-shadow: var(--rdx-shadow); color: var(--rdx-text-strong); }
+
+@keyframes rdx-spin { to { transform: rotate(1turn); } }
+@keyframes rdx-breathe { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .rdx *, .rdx *::before, .rdx *::after { animation: none !important; transition: none !important; }
+}
+
+/* ───────── Showcase player (rdx-tour.js) ───────── */
+.rdx-tour { position: fixed; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; background: none; border: 0; pointer-events: none; }
+.rdx-tour [hidden] { display: none; }
+.rdx-tour-ring { position: fixed; border: 2px solid var(--rdx-accent); border-radius: calc(var(--rdx-radius) + 4px); }
+.rdx-tour-pointer { position: fixed; top: 0; left: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .5)); transition: transform 320ms cubic-bezier(.3, .8, .3, 1); }
+.rdx-tour-pointer svg { display: block; transform-origin: 0 0; transition: transform 100ms; }
+.rdx-tour-pointer path { fill: #c9a0dc; stroke: #171717; stroke-width: 1.2; stroke-linejoin: round; }
+.rdx-tour-pointer.press svg { transform: scale(.75); }
+.rdx-tour-card { position: fixed; overflow: hidden; bottom: 20px; left: 50%; width: min(480px, calc(100vw - 24px)); box-sizing: border-box; padding: 14px 16px; transform: translateX(-50%); background: var(--rdx-raised); border: 1px solid var(--rdx-accent-line); border-radius: var(--rdx-radius); box-shadow: var(--rdx-shadow); color: var(--rdx-text-strong); font: 15px/1.45 var(--rdx-font); pointer-events: auto; }
+.rdx-tour-time { position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: var(--rdx-accent); transform-origin: left; }
+.rdx-tour-time.busy { width: 30%; transform: none !important; animation: rdx-busy 1s ease-in-out infinite alternate; }
+@keyframes rdx-busy { to { left: 70%; } }
+.rdx-tour-card.top { top: 20px; bottom: auto; }
+.rdx-tour-card img { float: left; width: 44px; height: 44px; margin: 0 12px 0 0; border-radius: 50%; object-fit: cover; }
+.rdx-tour-card p { min-height: 2.9em; margin: 0 0 10px 56px; }
+.rdx-tour-controls { display: flex; align-items: center; gap: 8px; }
+.rdx-tour-controls span { margin-right: auto; color: var(--rdx-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rdx-tour-controls button { min-height: 32px; padding: 0 12px; background: none; border: 1px solid var(--rdx-line-control); border-radius: var(--rdx-radius); color: var(--rdx-text); font: inherit; font-size: 13px; cursor: pointer; }
+.rdx-tour-controls button:hover { background: var(--rdx-hover); }
+.rdx-tour-controls button:focus-visible { outline: 2px solid var(--rdx-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .rdx-tour-pointer { transition: none; } .rdx-tour-time.busy { width: 100%; animation: none; opacity: .5; } }
+
+/* ───────── Swarm (rdx-swarm.js). It takes presses, so that one only skips it ───────── */
+.rdx-swarm { position: fixed; inset: 0; z-index: 9998; overflow: hidden; }
+.rdx-swarm-hand { position: absolute; top: 0; left: 0; }
+.rdx-swarm-hand svg { display: block; }
+.rdx-swarm-hand b { position: absolute; top: 18px; left: 14px; padding: 2px 8px; background: currentColor; border-radius: var(--rdx-radius-small); font: 600 12px/1.5 var(--rdx-font); }
+.rdx-swarm-hand span { color: #171717; }
+.rdx-swarm-line { position: absolute; visibility: hidden; border: 1px solid currentColor; }
