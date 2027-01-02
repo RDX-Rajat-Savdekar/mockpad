@@ -256,7 +256,7 @@ The server exposes a minimal HTTP surface alongside the WebSocket endpoint.
 
 **Client → Vercel.** `vercel.json` supplies the SPA rewrite. Set `VITE_WS_SERVER` to your `wss://` backend URL in the project's environment variables.
 
-**Server.** Pushes to `main` that touch `server/**` trigger `.github/workflows/deploy.yml`, which SSHes into the host, pulls, runs `npm ci`, and restarts under PM2 using `ecosystem.config.cjs`. Required repository secrets: `SSH_HOST`, `SSH_KEY`, `SSH_PASSPHRASE`.
+**Server.** Pushes to `main` that touch `server/**` trigger `.github/workflows/deploy.yml`, which SSHes into the host and runs `.github/deploy.sh`: it installs packages if they changed, restarts under PM2 using `ecosystem.config.cjs`, and goes back to the version before if the new one does not stay up. Required repository secrets: `SSH_HOST`, `SSH_KEY`, `SSH_PASSPHRASE`.
 
 A `Dockerfile` and `fly.toml` are also present if you'd rather deploy to Fly.io.
 

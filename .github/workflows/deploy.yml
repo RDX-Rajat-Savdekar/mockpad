@@ -13,6 +13,7 @@ jobs:
   deploy:
     needs: checks
     runs-on: ubuntu-latest
+    concurrency: deploy-backend # one at a time
     steps:
       - name: Deploy to DigitalOcean
         uses: appleboy/ssh-action@v1.0.3
@@ -25,15 +26,6 @@ jobs:
           script: |
             set -e
             cd /root/mockpad
-            # Not a pull: this also works after commits on main were rewritten. --keep stops
-            # instead of overwriting a file that was edited on the server.
             git fetch origin main
-            git reset --keep FETCH_HEAD
-            cd server
-            npm ci --prefer-offline
-            # Use ecosystem so memory restart + heap limits stick across deploys
-            pm2 delete mockpad || true
-            pm2 start ecosystem.config.cjs
-            pm2 save
-            node check-health.js
-            free -m
+            # The new version's own script, which also goes back if that version does not work.
+            bash -c "$(git show FETCH_HEAD:.github/deploy.sh)"
