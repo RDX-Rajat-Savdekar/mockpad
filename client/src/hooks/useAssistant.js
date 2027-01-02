@@ -4,6 +4,7 @@ import { addToLog, event, filesOf, readFiles, readTests, roundOf } from '../comp
 import { API_BASE } from '../utils/server'
 
 const SHARE_EVERY_MS = 200
+const ANSWER_LIMIT_MS = 100_000 // the server stops after 90 seconds, unless the connection to it died
 const HISTORY = 8
 const MAX_CHARS = 4000 // of each earlier message
 const MAX_FILES_CHARS = 60_000 // together, the same as the server's limit
@@ -94,6 +95,7 @@ export function useAssistant({ doc, roomId, me, unlockedAt }) {
   async function ask(question, round, log) {
     const stop = new AbortController()
     stopRef.current = stop
+    const timeLimit = AbortSignal.timeout(ANSWER_LIMIT_MS)
     setAsking(true)
 
     const answer = new Y.Text()
@@ -123,7 +125,7 @@ export function useAssistant({ doc, roomId, me, unlockedAt }) {
         tests: describeTests(readTests(roundOf(doc).get('tests'))),
         files: clipFiles(readFiles(filesOf(doc))),
         history: toHistory(log),
-      }, stop.signal)
+      }, AbortSignal.any([stop.signal, timeLimit]))
       if (!res.ok) {
         error = (await res.json()).error
         if (res.status === 401 || res.status === 503) check()
@@ -136,7 +138,7 @@ export function useAssistant({ doc, roomId, me, unlockedAt }) {
       }
     } catch {
       if (stop.signal.aborted) status = 'stopped'
-      else error = 'The server did not answer. Try again.'
+      else error = timeLimit.aborted ? 'The assistant took too long. Try again.' : 'The server did not answer. Try again.'
     }
     clearInterval(timer)
     doc.transact(() => {
