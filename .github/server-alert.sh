@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Opens one issue when the sync server stops answering and closes it when it is back.
+# Opens one issue when the sync server stops answering, or cannot save rooms, and closes it
+# when that is over.
 # The issue is assigned to the owner, and GitHub emails them about both.
 set -euo pipefail
 
@@ -20,15 +21,15 @@ answers() {
 issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$LABEL" --state open --json number --jq '.[0].number // empty')
 
 if answers; then
-  echo "The server answers."
+  echo "The server is well."
   if [ -n "$issue" ]; then
-    gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "The sync server answers again."
+    gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "The sync server is well again."
   fi
 elif [ -n "$issue" ]; then
   echo "Still down, already reported in issue $issue."
 else
   gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --color B60205 --description "Opened and closed by the server alert" --force
   gh issue create --repo "$GITHUB_REPOSITORY" --label "$LABEL" --assignee "$GITHUB_REPOSITORY_OWNER" \
-    --title "MockPad's sync server is not answering" \
-    --body "It did not answer $TRIES times in a row. Rooms cannot connect until it does. This closes by itself when the server is back."
+    --title "MockPad's sync server is down or cannot save rooms" \
+    --body "It was not healthy $TRIES times in a row. Either it does not answer, and rooms cannot connect, or it answers with \"ok\":false, and rooms work but are not being saved, usually because the disk is full (df -h). This closes by itself when the server is well again."
 fi
