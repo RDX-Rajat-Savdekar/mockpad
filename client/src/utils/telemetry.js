@@ -69,7 +69,10 @@ export function trackPage(path) {
   if (!page || !on) return
   trackCount(`page_${page}`)
   const from = sourceOf(document.referrer) === 'direct' ? '' : new URL(document.referrer).origin
-  window.umami?.track((props) => ({ ...props, url: page === 'home' ? '/' : `/${page}`, title: 'MockPad', referrer: from }))
+  const url = page === 'home' ? '/' : `/${page}`
+  const tell = () => window.umami?.track((props) => ({ ...props, url, title: 'MockPad', referrer: from }))
+  if (window.umami) tell()
+  else document.querySelector('script[data-website-id]')?.addEventListener('load', tell, { once: true })
 }
 
 export function startTelemetry() {
