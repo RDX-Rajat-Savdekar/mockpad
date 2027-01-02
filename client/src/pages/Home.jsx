@@ -8,6 +8,7 @@ import { INTERVIEW_ROUNDS } from '../data/interview/questions'
 import { roundPath } from '../data/rounds/list'
 import { QBANK } from '../data/qbankSite'
 import { VIDEOS } from '../data/videos'
+import { watchDemo } from '../utils/demo'
 import { generateRoomId } from '../utils/roomId'
 import { parseRoomInput } from '../utils/roomLink'
 import '../styles/home.css'
@@ -62,6 +63,7 @@ export default function Home() {
         <section className="home-head">
           <h2>Mock interviews with an AI or a friend</h2>
           <p>Talk out loud, write code or draw, and get feedback you can use. Free, and nothing to install.</p>
+          <button type="button" className="rdx-button rdx-button-main home-demo" onClick={() => watchDemo(navigate)}>Watch the demo</button>
         </section>
 
         <div className="home-doors">

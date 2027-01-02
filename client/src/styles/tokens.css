@@ -3,47 +3,47 @@
 @import '@fontsource/geist-mono/latin-600.css';
 
 :root {
-  --surface: #161616;
-  --surface-raised: #1f1f1f;
-  --surface-bar: #1b1b1b;
-  --surface-hover: #2c2c2c;
-  --surface-sunken: #101010;
-  --border-subtle: #2b2b2b;
+  --surface: var(--rdx-surface);
+  --surface-raised: var(--rdx-raised);
+  --surface-bar: var(--rdx-bar);
+  --surface-hover: var(--rdx-hover);
+  --surface-sunken: var(--rdx-sunken);
+  --border-subtle: var(--rdx-line);
   --border: #303030;
-  --border-control: #444;
-  --control: #2b2b2b;
+  --border-control: var(--rdx-line-control);
+  --control: var(--rdx-line);
 
-  --text: #d6d6d6;
-  --text-strong: #fafafa;
-  --text-muted: #a3a3a3; /* at least 4.5:1 on every surface above */
+  --text: var(--rdx-text);
+  --text-strong: var(--rdx-text-strong);
+  --text-muted: var(--rdx-text-muted); /* at least 4.5:1 on every surface above */
 
   /* Lilac marks what is selected, focused or active. */
-  --select: #c9a0dc;
-  --select-text: #c9a0dc;
+  --select: var(--rdx-accent);
+  --select-text: var(--rdx-accent);
   --row-active: #3a3040;
-  --accent-bg: #2a2330;
-  --accent-border: #7d6489;
+  --accent-bg: var(--rdx-accent-bg);
+  --accent-border: var(--rdx-accent-line);
 
   /* The one main button of an area. */
-  --run: #ebebeb;
-  --run-active: #fff;
-  --run-text: #171717;
+  --run: var(--rdx-main);
+  --run-active: var(--rdx-main-hover);
+  --run-text: var(--rdx-main-text);
 
   /* Red and green only say failed or passed, and what destroys something. */
   --error: #ff7a7a;
-  --danger-bg: #2b1717;
-  --danger-border: #6b3030;
-  --danger-text: #ff8a8a;
-  --ok-bg: #172a19;
-  --ok-border: #3d6b42;
-  --ok-text: #8fd88f;
-  --warn-bg: #33290f;
-  --warn-border: #6e5a24;
-  --warn-text: #ffd07a;
+  --danger-bg: var(--rdx-danger-bg);
+  --danger-border: var(--rdx-danger-line);
+  --danger-text: var(--rdx-danger);
+  --ok-bg: var(--rdx-ok-bg);
+  --ok-border: var(--rdx-ok-line);
+  --ok-text: var(--rdx-ok);
+  --warn-bg: var(--rdx-warn-bg);
+  --warn-border: var(--rdx-warn-line);
+  --warn-text: var(--rdx-warn);
   --amber: #d4a44a;
 
-  --role-interviewer: #c9a0dc;
-  --role-interviewee: #8fc7d8;
+  --role-interviewer: var(--rdx-accent);
+  --role-interviewee: var(--rdx-second);
   --code-text: #ce9178; /* `code` inside a sentence, as strings look in the editor */
 
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -60,8 +60,8 @@
   --space-5: 56px;
 
   /* Cards, buttons, fields and dialogs. Small controls and what sits against an edge use the other. */
-  --radius: 14px;
-  --radius-small: 6px;
+  --radius: var(--rdx-radius);
+  --radius-small: var(--rdx-radius-small);
 
   --bar-height: 44px;
   --title-height: 44px;
