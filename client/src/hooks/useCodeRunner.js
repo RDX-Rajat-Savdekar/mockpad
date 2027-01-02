@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSandbox } from '../runner/sandbox'
+import { readJudge0 } from '../utils/judge0'
 import { trackCount, trackTiming } from '../utils/telemetry'
 
 // Java and C++ use the Judge0 CE public instance: free, no API key required.
@@ -37,8 +38,7 @@ async function runOnJudge0(code, language, stopSignal) {
       signal: AbortSignal.any([stopSignal, timeLimit]),
     })
     if (!res.ok) throw new Error(`status ${res.status}`)
-    const data = await res.json()
-    return { outcome: 'finished', output: data.stdout || data.stderr || data.compile_output || '' }
+    return { outcome: 'finished', output: readJudge0(await res.json()) }
   } catch (err) {
     return {
       outcome: stopSignal.aborted ? 'stopped' : 'failed',
