@@ -1,13 +1,12 @@
-import { BOARDS, HELPER_VOICES, PRESETS, SWITCHES, TRANSCRIPTS, VOICES, WAITS, presetOf } from '../../utils/interviewSettings'
+import { BOARDS, HELPER_VOICES, MODES, SWITCHES, TRANSCRIPTS, VOICES, WAITS } from '../../utils/interviewSettings'
 
-export function PresetPicker({ settings, onChange }) {
-  const current = presetOf(settings)
+export function ModePicker({ settings, onChange }) {
   return (
-    <fieldset className="iv-choices">
+    <fieldset className="iv-choices iv-modes">
       <legend>How it works</legend>
-      {PRESETS.map(({ id, label, about, set }) => (
+      {MODES.map(({ id, label, about, set }) => (
         <label key={id}>
-          <input type="radio" name="preset" checked={current === id} onChange={() => onChange({ ...settings, ...set })} />
+          <input type="radio" name="mode" checked={settings.mode === id} onChange={() => onChange({ ...settings, ...set })} />
           <b>{label}</b>
           <span>{about}</span>
         </label>

@@ -1,4 +1,5 @@
 import { WS_SERVER } from '../../utils/server'
+import { kindOf } from '../../utils/interviewQuestion'
 import { saveReport } from '../../utils/interviewReports'
 import micWorkletUrl from '../voice/micWorklet.js?url&no-inline'
 import { createSpeaker } from '../voice/speaker'
@@ -20,6 +21,8 @@ const EMPTY = {
   pauses: [], // { at, talk }
   pad: '',
   notes: '',
+  step: 0, // of the round's guide
+  quiet: false, // nothing was said or done for a while
   drawing: false, // the AI is making a picture
   muted: false,
   notice: '',
@@ -140,8 +143,10 @@ export function createInterviewCall() {
       case 'gone': finish('The interview could not be picked up again after the connection was lost.'); break
       case 'state':
         if (message.mode !== state.mode) enter(message.mode)
-        set({ state: message.state, notice: message.state === 'listening' ? state.notice : '' })
+        set({ state: message.state, quiet: false, notice: message.state === 'listening' ? state.notice : '' })
         break
+      case 'step': set({ step: message.step }); break
+      case 'quiet': set({ quiet: true }); break
       case 'clock': set({ clock: { ms: message.ms, running: message.running, at: Date.now() } }); break
       case 'partial': put(message.mode, message.id, (turn) => ({ who: 'you', live: true, text: turn.text + message.text })); break
       case 'text':
@@ -348,7 +353,7 @@ export function createInterviewCall() {
         set({ ...EMPTY, screen: 'room', busy: false, round, question, pad: question.starter ?? '', notes: round.notes ?? '', startedAt: Date.now(), report: null })
         begun = false
         opening = {
-          type: 'start', round: round.id, question: question.text, starter: question.starter ?? '', guide: question.guide ?? '', notes: round.notes ?? '',
+          type: 'start', round: round.id, kind: kindOf(round, question), mode: settings.mode, question: question.text, starter: question.starter ?? '', guide: question.guide ?? '', notes: round.notes ?? '',
           voice: settings.voice, helperVoice: settings.helperVoice, patience: settings.patience, autoDraw: settings.autoDraw,
         }
       }
@@ -388,11 +393,12 @@ export function createInterviewCall() {
       send({ type: 'dismiss', text })
     },
     write(name, text) { // 'pad' or 'notes'
-      set({ [name]: text })
+      set({ [name]: text, quiet: false })
       timers[name] ??= setTimeout(() => flush(name), TYPING_MS)
     },
     drew(next) {
       boxes = next
+      if (state.quiet) set({ quiet: false })
       timers.drawing ??= setTimeout(() => {
         timers.drawing = null
         send({ type: 'drawing', drawing: boxes })

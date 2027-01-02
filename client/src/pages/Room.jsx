@@ -22,7 +22,7 @@ import { recordProject } from '../components/aicoding/round'
 import { asColor, asRole, asRoles, asText, withClaim } from '../utils/sharedValues'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CountdownOverlay from '../components/CountdownOverlay'
-import TipsModal from '../components/TipsModal'
+import GuideDialog from '../components/GuideDialog'
 import FeaturesModal from '../components/FeaturesModal'
 import QuestionPicker from '../components/question/QuestionPicker'
 import Loading from '../components/Loading'
@@ -818,7 +818,7 @@ print(two_sum([3, 2, 4], 6))        # [1, 2]`
       )}
 
       {showTips && (
-        <TipsModal interviewType={interviewType} onDismiss={() => setShowTips(false)} />
+        <GuideDialog id={round.guide} onClose={() => setShowTips(false)} />
       )}
 
       {showFeatures && (

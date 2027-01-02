@@ -1,4 +1,6 @@
 import { findInterviewRound } from '../data/interview/questions.js'
+import { QUESTION_TYPES } from '../data/interviewGuides.js'
+import { roundGuide } from '../data/roundGuides.js'
 
 // Which round a kind of QBank question is asked in. Take-homes and AI-assisted projects
 // need more than a talk, so they are left out.
@@ -7,6 +9,10 @@ export const ROUND_OF_TYPE = {
   hld: 'design', lld: 'design', genai: 'design',
   behavioral: 'behavioral',
 }
+// Debugging and low-level design have steps of their own inside a round.
+const KIND_OF_ROUND = { coding: 'algorithms', design: 'systemDesign', behavioral: 'behavioral' }
+export const kindOf = (round, question) => question?.kind ?? KIND_OF_ROUND[round.id]
+
 export const SPOKEN_TYPES = Object.keys(ROUND_OF_TYPE)
 export const firstTypeOf = (roundId) => SPOKEN_TYPES.find((type) => ROUND_OF_TYPE[type] === roundId)
 
@@ -34,10 +40,12 @@ function guideText(guide, followUps) {
 export function fromQBank(found, guide = null, followUps = null) {
   const round = findInterviewRound(ROUND_OF_TYPE[found.type])
   const coding = round.id === 'coding'
+  const kind = QUESTION_TYPES[found.type].guide
   return {
     round,
     question: {
       id: found.id,
+      kind: roundGuide(kind) ? kind : kindOf(round),
       title: found.title,
       text: questionText(found),
       guide: guideText(guide, followUps),

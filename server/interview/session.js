@@ -1,9 +1,10 @@
 const { checkDrawing, describeDrawing, drawCard, reviewInterview, takeNote } = require('./board')
 const { openMuse } = require('./muse')
 const { NOTICE_MS, holdMs } = require('./pace')
-const { ASK, ROUNDS, TELL, helper, interviewer } = require('./prompts')
+const { ASK, HINT, KINDS, ROUNDS, TELL, helper, interviewer } = require('./prompts')
 
-const SILENCE_MS = 75_000
+// People are often thinking, so guided practice only shows a line and nobody speaks up early.
+const SILENCE_MS = { guided: 75_000, real: 120_000 }
 const BASE64_PER_MS = 64 // 24 kHz, 16-bit sound
 const TYPING_MS = 1500 // wait for a pause in typing before replying
 const MAX_WAIT_MS = 8000
@@ -19,8 +20,8 @@ const asText = (turns) => turns.map(({ who, text }) => `${who === 'you' ? 'Candi
 // One practice interview. It outlives any single connection to Muse: pausing closes the
 // interviewer and opens the helper, and going on opens the interviewer again with what was said.
 // `saved` is what save() of an earlier one returned; that one goes on once its person rejoins.
-function createInterview({ key, url, round: roundId, question, guide = '', starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS, retries = RETRIES_MS, saved }) {
-  const round = ROUNDS[roundId]
+function createInterview({ key, url, round: roundId, kind: kindId = ROUNDS[roundId].kind, style = 'guided', question, guide = '', starter = '', startNotes = '', voice, helperVoice, patience, send, open = openMuse, hold = holdMs, draw = drawCard, observe = takeNote, review = reviewInterview, autoDraw = true, silenceMs = SILENCE_MS[style], retries = RETRIES_MS, saved }) {
+  const kind = KINDS[kindId]
   const turns = saved?.turns ?? [] // the interview: { id, who, text, at }
   const observed = saved?.observed ?? [] // the interviewer's private notes: { id, heard, missing, stronger }
   const pauses = saved?.pauses ?? [] // { at, talk }
@@ -138,9 +139,12 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     const last = answers.at(-1)
     if (!last || last.id === notedUpTo || answers.map((t) => t.text).join(' ').split(/\s+/).length < 6) return
     notedUpTo = last.id
+    const reply = spoken
     try {
-      const note = await observe({ key, question, conversation: asText(turns), answer: answers.map((t) => t.text).join(' '), pad, notes, drawing, signal: AbortSignal.timeout(25_000) })
-      if (!note || !turns.some((t) => t.id === last.id)) return // taken back meanwhile
+      const { note, step } = await observe({ key, question, steps: kind.steps, conversation: asText(turns), answer: answers.map((t) => t.text).join(' '), reply, pad, notes, drawing, signal: AbortSignal.timeout(25_000) })
+      if (ended || !turns.some((t) => t.id === last.id)) return // taken back meanwhile
+      if (step !== null && last.id === notedUpTo) send({ type: 'step', step }) // not from an older, slower note
+      if (!note) return
       observed.push({ id: last.id, ...note })
       send({ type: 'observed', note: observed.at(-1) })
     } catch (error) {
@@ -223,7 +227,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
       url,
       patience: NOTICE_MS,
       voice: helping ? helperVoice : voice,
-      instructions: helping ? helper(question, asText(turns).slice(-24_000), pad.slice(-MAX_PAD), observed.map((o) => `${o.heard}${o.missing ? ` Missing: ${o.missing}` : ''}`).join('\n').slice(-4000), guide) : interviewer(round, question, guide),
+      instructions: helping ? helper(question, asText(turns).slice(-24_000), pad.slice(-MAX_PAD), observed.map((o) => `${o.heard}${o.missing ? ` Missing: ${o.missing}` : ''}`).join('\n').slice(-4000), guide) : interviewer(kind, question, guide, style),
       history: list(),
       on: {
         ready: live(() => {
@@ -364,7 +368,8 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     if (ended || mode !== 'interview' || checkedIn || !runningSince) return
     if (Date.now() - Math.max(activeAt, typedAt) < silenceMs) return
     checkedIn = true
-    tell(TELL.silence)
+    if (style === 'guided') send({ type: 'quiet' })
+    else tell(TELL.silence)
   }, Math.min(1000, silenceMs)).unref()
 
   if (!saved) connect(TELL.start)
@@ -400,7 +405,7 @@ function createInterview({ key, url, round: roundId, question, guide = '', start
     },
     press(name) {
       if (resting) return wake()
-      const text = mode === 'help' ? ASK[name] : TELL[name]
+      const text = mode === 'help' ? ASK[name] : name === 'hint' ? HINT[style] : TELL[name]
       if (!line || !text || !['hint', 'repeat', 'about', 'wrong', 'next', 'explain'].includes(name)) return
       signAt = Date.now()
       line.hush()

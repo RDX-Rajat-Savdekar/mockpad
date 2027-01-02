@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { INTERVIEW_ROUNDS } from '../src/data/interview/questions.js'
 import { loadReports, saveReport } from '../src/utils/interviewReports.js'
-import { DEFAULT_SETTINGS, PRESETS, cleanSettings, presetOf } from '../src/utils/interviewSettings.js'
+import { DEFAULT_SETTINGS, MODES, cleanSettings } from '../src/utils/interviewSettings.js'
 import { describeDiagram, mermaidText } from '../src/utils/mermaidText.js'
 import { readFileSync } from 'node:fs'
 import { QUESTION_TYPES } from '../src/data/interviewGuides.js'
-import { MAX_QUESTION, SPOKEN_TYPES, firstTypeOf, fromQBank } from '../src/utils/interviewQuestion.js'
+import { ROUND_LIST } from '../src/data/rounds/list.js'
+import { LEVELS, ROUND_GUIDES, roundGuide } from '../src/data/roundGuides.js'
+import { createRequire } from 'node:module'
+import { MAX_QUESTION, SPOKEN_TYPES, firstTypeOf, fromQBank, kindOf } from '../src/utils/interviewQuestion.js'
 import { fakeStorage } from './helpers.js'
 
 const node = (id, more) => ({ id, label: id, detail: '', shape: 'step', mark: false, ...more })
@@ -33,9 +36,42 @@ test('a sequence keeps the order of its messages', () => {
 test('settings from an older version or edited by hand fall back one by one', () => {
   assert.deepEqual(cleanSettings(null), DEFAULT_SETTINGS)
   assert.deepEqual(cleanSettings({ board: 'float', transcript: 'x', hops: 'yes', patience: 5 }), { ...DEFAULT_SETTINGS, board: 'float' })
-  assert.equal(presetOf(DEFAULT_SETTINGS), 'recommended')
-  assert.equal(presetOf({ ...DEFAULT_SETTINGS, hops: true }), 'custom')
-  for (const { id, set } of PRESETS) assert.equal(presetOf({ ...DEFAULT_SETTINGS, ...set }), id)
+  assert.equal(DEFAULT_SETTINGS.mode, 'guided')
+  for (const { id, set } of MODES) assert.deepEqual(cleanSettings(set), { ...DEFAULT_SETTINGS, ...set, mode: id })
+})
+
+test('who chose the quiet view before there were modes still gets a real interview', () => {
+  const real = MODES.find(({ id }) => id === 'real').set
+  const { mode, cues, ...before } = { ...DEFAULT_SETTINGS, ...real }
+  assert.deepEqual([mode, cues], ['real', false])
+  assert.deepEqual(cleanSettings(before), { ...DEFAULT_SETTINGS, ...real })
+  assert.equal(cleanSettings({ transcript: 'chat' }).mode, 'guided')
+})
+
+test('the page and the interviewer go through the same steps, and every kind of question has a guide', () => {
+  const { KINDS, MODES: styles, ROUNDS } = createRequire(import.meta.url)('../../server/interview/prompts.js')
+  for (const [kind, { steps, round }] of Object.entries(KINDS)) {
+    assert.equal(ROUND_GUIDES[kind].steps.length, steps.length, kind)
+    assert.ok(ROUNDS[round])
+  }
+  for (const round of INTERVIEW_ROUNDS) assert.equal(KINDS[kindOf(round)].round, round.id)
+  for (const type of SPOKEN_TYPES) {
+    const { round, question } = fromQBank({ id: 'x', type, title: 't', prompt: 'p', examples: [] })
+    assert.equal(KINDS[question.kind].round, round.id, type)
+  }
+  assert.deepEqual(Object.keys(styles), MODES.map(({ id }) => id))
+})
+
+test('every guide is complete, and its minutes go forward', () => {
+  for (const round of ROUND_LIST) assert.ok(roundGuide(round.guide), round.id)
+  assert.equal(roundGuide('discussion'), null)
+  for (const [id, guide] of Object.entries(ROUND_GUIDES)) {
+    const minutes = guide.steps.map(([, , by]) => by).filter(Boolean)
+    assert.deepEqual(minutes, minutes.toSorted((a, b) => a - b), id)
+    assert.ok(minutes.every((by) => by <= guide.minutes), id)
+    assert.equal(guide.levels.length, LEVELS.length)
+    for (const [name, cue] of guide.steps) assert.ok(name && cue.length < 130, `${id}: ${name}`)
+  }
 })
 
 test('reports: the newest 12 are kept, damaged ones are skipped', () => {

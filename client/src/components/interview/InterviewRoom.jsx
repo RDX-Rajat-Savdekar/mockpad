@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../utils/interviewClock'
-import { PRESETS, presetOf, tourSeen, wantsTour } from '../../utils/interviewSettings'
+import { kindOf } from '../../utils/interviewQuestion'
+import { tourSeen, wantsTour } from '../../utils/interviewSettings'
 import ErrorBoundary from '../ErrorBoundary'
 import PlainText from '../question/PlainText'
 import Assistant, { HoppingBubble } from './Assistant'
 import Board from './Board'
 import Comments from './Comments'
+import Cue from './Cue'
 import HelpDialog from './HelpDialog'
 import MarkedText from './MarkedText'
 import { ViewFields } from './SettingFields'
@@ -26,17 +28,10 @@ function Clock({ call }) {
 
 function ViewMenu({ settings, onChange, onTour }) {
   const ref = useRef(null)
-  const preset = PRESETS.find(({ id }) => id === presetOf(settings))
   return (
     <>
-      <button type="button" data-click="view" popoverTarget="iv-view">View: {preset?.label ?? 'Custom'}</button>
+      <button type="button" data-click="view" popoverTarget="iv-view">View</button>
       <div ref={ref} id="iv-view" popover="auto" className="iv-view">
-        <div className="iv-view-presets" role="group" aria-label="Presets">
-          {PRESETS.map(({ id, label, set }) => (
-            // How long the interviewer waits was settled when the call began.
-            <button key={id} type="button" aria-pressed={id === preset?.id} onClick={() => onChange({ ...settings, ...set })}>{label}</button>
-          ))}
-        </div>
         <ViewFields settings={settings} onChange={onChange} />
         <button
           type="button"
@@ -145,6 +140,8 @@ export default function InterviewRoom({ state, call, settings, onSettings }) {
       )}
       {state.notice && mode === 'interview' && <p role="alert" className="iv-notice">{state.notice}</p>}
       {settings.banner && asked && <p className="iv-banner"><span>Current question</span>{asked.text}</p>}
+
+      {settings.cues && <Cue kind={kindOf(round, question)} step={state.step} quiet={state.quiet} call={call} />}
 
       <main data-round={round.id}>
         <section className="iv-work" aria-label="Your work">

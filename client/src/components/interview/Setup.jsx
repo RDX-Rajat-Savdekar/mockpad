@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import ConfirmDialog from '../ConfirmDialog'
+import GuideDialog from '../GuideDialog'
 import { INTERVIEW_ROUNDS, anyQuestion, findInterviewRound } from '../../data/interview/questions'
 import { QUESTION_TYPES } from '../../data/interviewGuides'
+import { roundGuide } from '../../data/roundGuides'
 import { loadQuestionFile } from '../../hooks/useQuestionFile'
-import { SPOKEN_TYPES, firstTypeOf, fromQBank } from '../../utils/interviewQuestion'
+import { SPOKEN_TYPES, firstTypeOf, fromQBank, kindOf } from '../../utils/interviewQuestion'
 import { deleteReport, loadReports } from '../../utils/interviewReports'
 import { formatClock } from '../../utils/interviewClock'
 import PlainText from '../question/PlainText'
 import QuestionBrowser from '../question/QuestionBrowser'
-import { CallFields, PresetPicker, ViewFields } from './SettingFields'
+import { CallFields, ModePicker, ViewFields } from './SettingFields'
 
 const SURPRISE = 'surprise'
 const OWN = 'own'
@@ -77,7 +79,9 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
   const [browsing, setBrowsing] = useState(false)
   const [loading, setLoading] = useState(false)
   const [own, setOwn] = useState('')
+  const [reading, setReading] = useState(false)
   const round = findInterviewRound(roundId)
+  const kind = kindOf(round, pick === QBANK ? fromQBank(found).question : null)
 
   function handleStart(event) {
     event.preventDefault()
@@ -148,7 +152,11 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
             <textarea required minLength={10} maxLength={3000} rows={3} value={own} onChange={(e) => setOwn(e.target.value)} />
           </label>
         )}
-        <PresetPicker settings={settings} onChange={onSettings} />
+        <section className="iv-found iv-brief" aria-label="About this round">
+          <p><b>{roundGuide(kind).label}.</b> {roundGuide(kind).purpose}</p>
+          <button type="button" data-click="round_guide" onClick={() => setReading(true)}>Read the guide</button>
+        </section>
+        <ModePicker settings={settings} onChange={onSettings} />
         <details>
           <summary>Voices and more options</summary>
           <CallFields settings={settings} onChange={onSettings} />
@@ -156,8 +164,9 @@ export default function Setup({ problem, busy, settings, onSettings, firstRound,
         </details>
         <button className="iv-main" data-click="start_interview" disabled={busy || loading}>{busy || loading ? 'Starting…' : 'Start talking'}</button>
         {problem && <p role="alert" className="iv-problem">{problem}</p>}
-        <p className="iv-quiet">Headphones work best. What you say, type and draw goes to Meta’s AI service. MockPad keeps none of it on its server; your report stays in this browser.</p>
+        <p className="iv-quiet">Headphones work best. What you say, type and draw goes to Meta’s AI service. Your report stays in this browser. MockPad’s server keeps none of it once the interview ends. If the server restarts while you talk, it saves the interview just long enough to go on, then deletes it.</p>
       </form>
+      {reading && <GuideDialog id={kind} onClose={() => setReading(false)} />}
       {browsing && <QuestionBrowser types={SPOKEN_TYPES} startType={firstTypeOf(roundId)} onChoose={choose} onClose={() => setBrowsing(false)} />}
       <Reports onOpen={onOpenReport} />
     </>

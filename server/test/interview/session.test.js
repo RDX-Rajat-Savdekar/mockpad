@@ -99,8 +99,38 @@ test('late words from a closed connection are ignored', () => {
   t.interview.end()
 })
 
-test('checks in once after a silence, but not while paused', async () => {
+test('guided practice only shows a line after a silence, so nobody is cut off while thinking', async () => {
   const t = fake({ silenceMs: 40 })
+  t.lines[0].on.ready()
+  await wait(150)
+  assert.equal(t.sent.filter((m) => m.type === 'quiet').length, 1)
+  assert.equal(t.lines[0].replies, 1) // only the greeting
+  t.interview.end()
+})
+
+test('a hint asks for a try first in guided practice, and is a nudge in a real interview', () => {
+  for (const [style, words] of [['guided', /tried or would try/], ['real', /one small nudge/]]) {
+    const t = fake({ style })
+    t.lines[0].on.ready()
+    t.interview.press('hint')
+    assert.match(t.lines[0].notes.at(-1), words)
+    t.interview.end()
+  }
+})
+
+test('the interviewer follows the kind of question and the chosen mode', () => {
+  const t = fake({ kind: 'debugging', style: 'real' })
+  assert.match(t.lines[0].instructions, /state a theory/)
+  assert.match(t.lines[0].instructions, /realistic interview/)
+  t.interview.end()
+  const plain = fake()
+  assert.match(plain.lines[0].instructions, /agree a plan/)
+  assert.match(plain.lines[0].instructions, /guided practice/)
+  plain.interview.end()
+})
+
+test('a real interviewer checks in once after a silence, but not while paused', async () => {
+  const t = fake({ style: 'real', silenceMs: 40 })
   t.lines[0].on.ready()
   await wait(150)
   assert.equal(t.lines[0].notes.filter((n) => /quiet for a while/.test(n)).length, 1)
@@ -192,7 +222,7 @@ test('a reply is made at once, kept silent, and dropped when the person goes on'
 
 test('the interviewer takes one note per finished answer, and the helper reads it', async () => {
   const asked = []
-  const t = fake({ draw: async () => ({ card: null, comments: [] }), observe: async (o) => { asked.push(o.answer); return { heard: 'Counts first', missing: 'Ties', stronger: '' } } })
+  const t = fake({ draw: async () => ({ card: null, comments: [] }), observe: async (o) => { asked.push(o.answer); return { note: { heard: 'Counts first', missing: 'Ties', stronger: '' }, step: 1 } } })
   const reply = () => { t.lines[0].on.speaking(); t.lines[0].on.text('What happens in your sort when two words have the same count?'); t.lines[0].on.done('completed') }
   t.lines[0].on.ready()
   reply()
@@ -203,6 +233,7 @@ test('the interviewer takes one note per finished answer, and the helper reads i
   await wait(5)
   assert.deepEqual(asked, ['I would count every word and then sort them all'])
   assert.equal(t.sent.find((m) => m.type === 'observed').note.id, 'u1')
+  assert.equal(t.sent.find((m) => m.type === 'step').step, 1)
   t.interview.pause()
   assert.match(t.lines[1].instructions, /Counts first Missing: Ties/)
   t.interview.resume(true)
@@ -296,7 +327,7 @@ test('something the person asked for is not thrown away when the interviewer spe
 test('answer notes reach the interviewer, the helper and the review, but nothing shown during the interview', async () => {
   const seen = { draw: [], observe: [], review: [] }
   const keep = (name, result) => async (options) => { seen[name].push(options); return result }
-  const t = fake({ guide: 'use a heap', draw: keep('draw', { card: null, comments: [] }), observe: keep('observe', null), review: keep('review', {}) })
+  const t = fake({ guide: 'use a heap', draw: keep('draw', { card: null, comments: [] }), observe: keep('observe', { note: null, step: null }), review: keep('review', {}) })
   t.lines[0].on.ready()
   t.say('How would you start?')
   t.answer('a1', 'I would count each word in a map and then sort the words by their count.')

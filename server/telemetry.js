@@ -20,7 +20,7 @@ const CLIENT_COUNTS = new Set([
   ...PAGES.map((page) => `time_${page}`), // each is 10 seconds
   ...[
     'create_room', 'access_code', 'join_room', 'ai_round', 'round_card', 'start_round', 'video', 'qbank', 'run_code', 'copy_link',
-    'start_interview', 'browse_qbank', 'hint', 'pause_and_ask', 'draw_this', 'end_interview', 'save_pdf', 'view', 'tour_skip', 'tour_done',
+    'start_interview', 'browse_qbank', 'hint', 'pause_and_ask', 'draw_this', 'end_interview', 'save_pdf', 'view', 'tour_skip', 'tour_done', 'round_guide',
   ].map((button) => `click_${button}`),
   ...['direct', 'google', 'github', 'linkedin', 'social', 'other'].map((source) => `from_${source}`),
 ])
