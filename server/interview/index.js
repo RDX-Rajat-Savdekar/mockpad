@@ -108,8 +108,8 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     const talk = createInterview({
       key,
       round,
-      kind: Object.hasOwn(KINDS, kind ?? '') && KINDS[kind].round === round ? kind : undefined,
-      style: Object.hasOwn(MODES, mode ?? '') ? mode : undefined,
+      kind: typeof kind === 'string' && Object.hasOwn(KINDS, kind) && KINDS[kind].round === round ? kind : undefined,
+      style: typeof mode === 'string' && Object.hasOwn(MODES, mode) ? mode : undefined,
       question,
       guide: cut(guide, 5000).trim(),
       starter: cut(starter, 2000),

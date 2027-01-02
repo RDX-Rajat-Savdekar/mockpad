@@ -143,7 +143,7 @@ function createInterview({ key, url, round: roundId, kind: kindId = ROUNDS[round
     try {
       const { note, step } = await observe({ key, question, steps: kind.steps, conversation: asText(turns), answer: answers.map((t) => t.text).join(' '), reply, pad, notes, drawing, signal: AbortSignal.timeout(25_000) })
       if (ended || !turns.some((t) => t.id === last.id)) return // taken back meanwhile
-      if (step !== null) send({ type: 'step', step })
+      if (step !== null && last.id === notedUpTo) send({ type: 'step', step }) // not from an older, slower note
       if (!note) return
       observed.push({ id: last.id, ...note })
       send({ type: 'observed', note: observed.at(-1) })
