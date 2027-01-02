@@ -189,10 +189,10 @@ class MedianFinder:
     ],
     tips: [
       'Clarify: input size, sorted?, duplicates?, what to return',
-      'Always state the brute force first — then optimize',
-      'Think aloud — the process matters more than the answer',
-      'State time + space complexity for EVERY approach you mention',
-      'Edge cases: empty input, single element, all same, negatives, overflow',
+      'Say the simple way and its cost in a sentence, then improve it',
+      'Say why at each decision, and ask for a quiet moment when you need one',
+      'Give time and space for each approach you seriously consider',
+      'Test without being asked: empty input, single element, all same, negatives, overflow',
       'Write helper functions to keep the main logic readable',
     ],
   },
@@ -262,13 +262,14 @@ class MedianFinder:
         items: [
           'Functional: core features — write them on the board',
           'Non-functional: latency SLA, availability %, consistency model',
-          'Scale: DAU / MAU, read vs write ratio',
+          'Scale: how many people, and more reads or more writes',
           'Out of scope: explicitly state what you are NOT building',
         ],
       },
       {
         step: '2. Capacity Estimates',
         items: [
+          'Ask whether numbers matter here, then size only what changes a choice',
           'QPS = DAU × avg_requests / 86400',
           'Storage per record × records per day × retention days',
           'Bandwidth = QPS × avg_payload_size',
@@ -322,7 +323,7 @@ class MedianFinder:
     ],
     concepts: [
       'Consistent hashing — add/remove nodes with minimal key remapping',
-      'CAP theorem — Consistency + Availability + Partition tolerance: pick 2',
+      'CAP theorem — when the network splits, choose between consistency and availability',
       'Read replicas — scale reads; write throughput still bottlenecks on primary',
       'Write-through vs write-behind cache — freshness vs write throughput trade-off',
       'Fan-out on write vs read — store per-user feed (write cost) vs compute on read',
@@ -351,9 +352,9 @@ class MedianFinder:
   general: {
     label: 'Tips',
     tips: [
-      { title: 'Think aloud', body: 'Narrate your thought process constantly. Silence is your biggest enemy.' },
+      { title: 'Think aloud', body: 'Speak at each decision and say why. Ask for a quiet moment when you need one.' },
       { title: 'Clarify before coding', body: 'Ask 2–3 scoping questions first. Show you think about requirements.' },
-      { title: 'Brute force first', body: 'State the naive solution immediately, THEN optimize. Never jump to clever.' },
+      { title: 'Simple way first', body: 'Say the simple solution and its cost in a sentence. Then say the better one and agree on it.' },
       { title: 'State complexity early', body: 'Say "this is O(n²) time, O(1) space" before the interviewer asks.' },
       { title: 'Trace a concrete example', body: 'Manually run your code on a small input before saying it\'s done.' },
       { title: 'Edge cases', body: 'Empty input, single element, duplicates, negatives, integer overflow, null.' },

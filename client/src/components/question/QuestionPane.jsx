@@ -2,7 +2,7 @@ import { useSharedValue } from '../../hooks/useSharedValue'
 import QuestionPrompt from './QuestionPrompt'
 
 export default function QuestionPane({ room }) {
-  const { aiRound, sharedMap, isInterviewer, interviewType, chooseQuestion } = room
+  const { aiRound, sharedMap, isInterviewer, round, chooseQuestion } = room
   const questionId = useSharedValue(sharedMap, 'questionId')
   if (aiRound) {
     return (
@@ -16,7 +16,8 @@ export default function QuestionPane({ room }) {
   return (
     <QuestionPrompt
       key={questionId}
-      {...{ sharedMap, questionId, isInterviewer, interviewType }}
+      {...{ sharedMap, questionId, isInterviewer }}
+      guideId={round.guide}
       onBrowse={chooseQuestion}
     />
   )

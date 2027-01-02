@@ -1,12 +1,12 @@
 import { QUESTION_TYPES } from '../../data/interviewGuides'
+import { HABITS, roundGuide } from '../../data/roundGuides'
 import { useQuestionFile } from '../../hooks/useQuestionFile'
 import { useRevealedFollowUps } from '../../hooks/useSharedValue'
-import { getTips } from '../../utils/tips'
 import LoadState from './LoadState'
 import PlainText from './PlainText'
 
 // What everyone in the room sees.
-export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, interviewType, onBrowse }) {
+export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, guideId, onBrowse }) {
   const { data: question, failed, retry } = useQuestionFile(questionId ? `prompt/${questionId}` : null)
 
   if (!questionId) {
@@ -24,7 +24,7 @@ export default function QuestionPrompt({ sharedMap, questionId, isInterviewer, i
             <h3>Waiting for the question</h3>
             <p>It appears here when the interviewer picks one.</p>
             <h3>While you wait</h3>
-            <ul>{getTips(interviewType).items.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+            <ul>{(roundGuide(guideId)?.steps.map(([, cue]) => cue) ?? HABITS).map((tip) => <li key={tip}>{tip}</li>)}</ul>
           </>
         )}
       </div>

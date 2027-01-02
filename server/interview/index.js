@@ -6,7 +6,7 @@ const path = require('path')
 const { accessCodeProblem } = require('../accessCode')
 const ORIGINS = require('../origins')
 const { reviewInterview } = require('./board')
-const { ROUNDS } = require('./prompts')
+const { KINDS, MODES, ROUNDS } = require('./prompts')
 const { createInterview } = require('./session')
 
 const INTERVIEW_PATH = '/api/interview'
@@ -97,7 +97,7 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
 
   // One interview, whichever socket its person is on. One that was saved has no socket yet.
   function begin(ws, settings, saved) {
-    const { round, question, guide, starter, notes, voice, helperVoice, patience, autoDraw } = settings
+    const { round, kind, mode, question, guide, starter, notes, voice, helperVoice, patience, autoDraw } = settings
     const id = saved?.id ?? crypto.randomUUID()
     const startedAt = saved?.startedAt ?? Date.now()
     let paidUntil = Date.now()
@@ -108,6 +108,8 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     const talk = createInterview({
       key,
       round,
+      kind: Object.hasOwn(KINDS, kind ?? '') && KINDS[kind].round === round ? kind : undefined,
+      style: Object.hasOwn(MODES, mode ?? '') ? mode : undefined,
       question,
       guide: cut(guide, 5000).trim(),
       starter: cut(starter, 2000),
@@ -191,8 +193,8 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       save() {
         pay()
         talk.park()
-        const { round, question, guide, starter, notes, voice, helperVoice, patience } = settings
-        return { id, startedAt, paidMs, settings: { round, question, guide, starter, notes, voice, helperVoice, patience }, talk: talk.save() }
+        const { round, kind, mode, question, guide, starter, notes, voice, helperVoice, patience } = settings
+        return { id, startedAt, paidMs, settings: { round, kind, mode, question, guide, starter, notes, voice, helperVoice, patience }, talk: talk.save() }
       },
       join(next) {
         clearTimeout(backTimer)

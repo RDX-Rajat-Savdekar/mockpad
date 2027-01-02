@@ -186,3 +186,7 @@ body:has(.home) {
   .videos a { padding: var(--space-1) 0; }
   .home-links a { grid-template-columns: 1fr; padding: var(--space-2) 0; }
 }
+@media (max-width: 350px) {
+  .home-bar { padding-inline: 10px; }
+  .home-bar nav { gap: 8px; }
+}
