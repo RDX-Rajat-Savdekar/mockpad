@@ -60,6 +60,9 @@ function unwrap(text) {
   return text.trim().replace(/^([A-Za-z`"(].{54,}[\w,`"')]) *\n(?!\w+(?:\.\w|\(| = ))(?=[a-z`(]|[A-Z][a-z]* [a-z])/gm, '$1 ')
 }
 
+// QBank's case studies are design talks. MockPad has no type of its own for them.
+const typeOf = (q) => (q.type === 'case-study' ? 'hld' : q.type)
+
 function toFiles(q) {
   const { approach, code, complexity, pitfalls = [] } = q.solution ?? {}
   const followUps = (q.follow_ups ?? []).filter((f) => f.kind !== 'meta').map((f) => f.text)
@@ -68,7 +71,7 @@ function toFiles(q) {
     index: {
       id: q.id,
       title: q.title,
-      type: q.type,
+      type: typeOf(q),
       difficulty: q.difficulty,
       topics: q.topics ?? [],
       companies: (q.companySlugs ?? []).map((slug) => companyNames.get(slug)).filter(Boolean),
@@ -77,7 +80,7 @@ function toFiles(q) {
     prompt: {
       id: q.id,
       title: q.title,
-      type: q.type,
+      type: typeOf(q),
       difficulty: q.difficulty,
       prompt: unwrap(q.prompt),
       examples: q.examples ?? [],
