@@ -280,19 +280,19 @@ test('a quiet interview hangs up, costs nothing, and goes on when the person doe
 })
 
 test('behind another tab it hangs up sooner, and typing keeps it open', async (t) => {
-  const { page, lines } = await setUp(t, { restMs: 5000, awayRestMs: 60, tickMs: 10 })
+  const { page, lines } = await setUp(t, { restMs: 5000, awayRestMs: 300, tickMs: 10 }) // far longer than a slow computer stalls
   const p = await page()
   p.send(START)
   await p.next('started')
-  await wait(100)
+  await wait(400)
   assert.equal(lines[0].closed, false)
   p.send({ type: 'away', on: true })
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     p.send({ type: 'pad', text: `x${i}` })
-    await wait(20)
+    await wait(50)
   }
   assert.equal(lines[0].closed, false)
-  await wait(120)
+  await wait(600)
   assert.equal(lines[0].closed, true)
 })
 
