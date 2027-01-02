@@ -6,14 +6,17 @@ set -euo pipefail
 target=$(git rev-parse FETCH_HEAD)
 before=$(git rev-parse HEAD)
 cd server
+rm -rf node_modules.before node_modules.copy # from a deploy that was interrupted
 
 # The running server keeps what it has loaded, but it can only start again with the packages
 # in place. So they are left alone when nothing about them changed, and kept until the new
 # ones are known to work.
 install_packages() {
   if npm ls >/dev/null 2>&1 && git diff --quiet "$before" "$target" -- package.json package-lock.json; then return; fi
-  rm -rf node_modules.before
-  if [ -d node_modules ]; then cp -a node_modules node_modules.before || return 1; fi
+  if [ -d node_modules ]; then
+    # Only a complete copy gets the name that go_back looks for.
+    cp -a node_modules node_modules.copy && mv node_modules.copy node_modules.before || return 1
+  fi
   npm ci --prefer-offline
 }
 
@@ -32,6 +35,7 @@ go_back() {
     rm -rf node_modules
     mv node_modules.before node_modules
   fi
+  rm -rf node_modules.copy
 }
 
 # Not a pull: this also works after commits on main were rewritten. --keep stops
