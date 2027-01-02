@@ -81,8 +81,9 @@ function createBudget(file, limitMs) {
 }
 
 // It spends money, so it stays off without both MUSE_API_KEY and an AI_ACCESS_CODE that is
-// hard to guess, and the key never leaves this process. Nothing that is said is logged or stored;
-// onFinish only hears how long an interview was and how far it got.
+// hard to guess, and the key never leaves this process. Nothing that is said is logged, and it is
+// only stored while the server restarts, see saveAll. onFinish only hears how long an interview
+// was and how far it got.
 function createInterviews({ env = process.env, dataDir, open, review = reviewInterview, onFinish = () => {}, backMs = BACK_MS, idleMs = IDLE_MS, restMs = REST_MS, awayRestMs = AWAY_REST_MS, maxAtOnce = MAX_AT_ONCE, tickMs = TICK_MS }) {
   const key = env.MUSE_API_KEY
   const off = key ? accessCodeProblem(env) : 'MUSE_API_KEY is not set'
@@ -90,15 +91,17 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
   const minutes = Number(env.INTERVIEW_MINUTES_PER_DAY) > 0 ? Number(env.INTERVIEW_MINUTES_PER_DAY) : MINUTES_PER_DAY
   const budget = createBudget(path.join(dataDir, 'interview-usage.json'), minutes * MINUTE)
   const allowed = (origin) => ORIGINS.includes(origin) || (env.NODE_ENV !== 'production' && LOCAL_ORIGIN.test(origin ?? ''))
+  const savedFile = path.join(dataDir, 'interviews-restart.json')
   const running = new Map() // id -> interview
   let waiting = 0
 
-  // One interview, whichever socket its person is on.
-  function begin(ws, { round, question, guide, starter, notes, voice, helperVoice, patience, autoDraw }) {
-    const id = crypto.randomUUID()
-    const startedAt = Date.now()
-    let paidUntil = startedAt
-    let paidMs = 0
+  // One interview, whichever socket its person is on. One that was saved has no socket yet.
+  function begin(ws, settings, saved) {
+    const { round, question, guide, starter, notes, voice, helperVoice, patience, autoDraw } = settings
+    const id = saved?.id ?? crypto.randomUUID()
+    const startedAt = saved?.startedAt ?? Date.now()
+    let paidUntil = Date.now()
+    let paidMs = saved?.paidMs ?? 0
     let socket = ws
     let backTimer = null
     const send = (message) => socket?.readyState === 1 && socket.send(JSON.stringify(message))
@@ -112,7 +115,8 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       voice: VOICES.has(voice) ? voice : 'brass',
       helperVoice: VOICES.has(helperVoice) ? helperVoice : 'blanket',
       patience: PATIENCE.includes(patience) ? patience : 600,
-      autoDraw: autoDraw !== false,
+      autoDraw: saved ? saved.talk.autoDraw : autoDraw !== false,
+      saved: saved?.talk,
       send,
       review,
       ...(open && { open }),
@@ -167,6 +171,8 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         .then((result) => last.readyState === 1 && last.send(JSON.stringify({ type: 'review', ...result })))
     }
 
+    const waitForThem = () => { backTimer = setTimeout(() => end(), backMs).unref() }
+
     const interview = {
       id,
       talk,
@@ -180,7 +186,13 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
         pay()
         socket = null
         talk.park()
-        backTimer = setTimeout(() => end(), backMs).unref()
+        waitForThem()
+      },
+      save() {
+        pay()
+        talk.park()
+        const { round, question, guide, starter, notes, voice, helperVoice, patience } = settings
+        return { id, startedAt, paidMs, settings: { round, question, guide, starter, notes, voice, helperVoice, patience }, talk: talk.save() }
       },
       join(next) {
         clearTimeout(backTimer)
@@ -199,9 +211,10 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
       },
     }
     running.set(id, interview)
-    people.set(ws, interview)
-    send({ type: 'started', id })
-    return interview
+    if (ws) {
+      people.set(ws, interview)
+      send({ type: 'started', id })
+    } else waitForThem()
   }
 
   const people = new Map() // socket -> interview
@@ -319,7 +332,40 @@ function createInterviews({ env = process.env, dataDir, open, review = reviewInt
     ws.send(JSON.stringify({ type: 'status', state: 'ready' }))
   }
 
-  return { connect, live: () => running.size, endAll: () => { for (const interview of [...running.values()]) interview.end('The server is being updated. Start again in a minute.') } }
+  // The server is about to stop. The pages come back by themselves with the id of their
+  // interview, and the next start finds it here. Only this account may read the file.
+  function saveAll() {
+    if (!running.size) return
+    try {
+      const saved = [...running.values()].map((interview) => interview.save())
+      fs.mkdirSync(dataDir, { recursive: true })
+      fs.writeFileSync(savedFile, JSON.stringify(saved), { mode: 0o600 })
+    } catch (error) {
+      console.error('[interview] could not be kept for the restart:', error.code ?? error.name)
+      for (const interview of [...running.values()]) interview.end('The server is being updated. Start again in a minute.')
+      fs.rmSync(savedFile, { force: true }) // it may be half written
+    }
+  }
+
+  function restoreAll() {
+    let text
+    try {
+      text = fs.readFileSync(savedFile, 'utf8')
+      fs.rmSync(savedFile) // what was said does not stay on the disk
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error('[interview] saved interviews:', error.code)
+      return
+    }
+    if (off) return
+    try {
+      for (const { settings, ...saved } of JSON.parse(text)) begin(null, settings, saved)
+    } catch (error) {
+      console.error('[interview] could not go on after the restart:', error.name) // the message may quote them
+    }
+  }
+  restoreAll()
+
+  return { connect, live: () => running.size, saveAll }
 }
 
 module.exports = { createInterviews, INTERVIEW_PATH }

@@ -64,3 +64,6 @@ The site is `https://mockpad.rajatsavdekar.dev`; `server/origins.js` lists every
 
 ### Damaged and oversized rooms
 One process serves every room, so nothing may do long work on one room in one go. `server/roomStore.js` loads and tidies stored rooms in small batches; do not call y-leveldb's own `getYDoc` or `flushDocument`, which froze the server for hours on a damaged room. A room that cannot be read is refused, never opened blank. `server/watchdog.js` ends a frozen process so pm2 starts it again, and records `Frozen` in the telemetry errors.
+
+### Releases and people who are connected
+A release restarts the server. Rooms reconnect by themselves within seconds. AI interviews are written to `telemetry-data/interviews-restart.json` on SIGTERM/SIGINT (`saveAll` in `server/interview/index.js`), read and deleted at the next start, and go on when their page returns. New interview state that must survive belongs in `save()` in `session.js`.

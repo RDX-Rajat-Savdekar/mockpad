@@ -457,7 +457,7 @@ process.on('unhandledRejection', (err) => {
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     // Whatever goes wrong here, the server has to stop.
-    for (const step of [interviews.endAll, () => roomSessions.finishAll(docs), telemetry.flush]) {
+    for (const step of [interviews.saveAll, () => roomSessions.finishAll(docs), telemetry.flush]) {
       try { step() } catch (err) { console.error('[stop]', err.message) }
     }
     process.exit(0)
